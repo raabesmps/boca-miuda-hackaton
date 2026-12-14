@@ -80,7 +80,8 @@ For the game, plan six predesigned playable appearances. The three women and thr
 Use the same schedule for both runs. In one, raise a suspicion at the bakery. In the other, investigate the radio archive. Keep all subsequent choices equal until the third period.
 
 - By evening, the player must encounter a different conversation option or an observable change in cooperation. A wording change alone fails.
-- Repeat the first route with the source omitted. A private link to the player cannot cause personal blame if the listener never learned it.\n- A supported correction must reopen a path without erasing the harm.
+- Repeat the first route with the source omitted. A private link to the player cannot cause personal blame if the listener never learned it.
+- A supported correction must reopen a path without erasing the harm.
 - The postgame record must explain the difference without counting an echo as corroboration.
 - Reloading must preserve decisions without replaying a social encounter.
 
