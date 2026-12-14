@@ -1,6 +1,18 @@
 // SPDX-License-Identifier: MIT
 import { TRUST_MIN } from './constants'
-import type { Batch, EvidenceId, FactId, GameEvent, GameState, PlaceId, ResidentId, Scenario, TopicId } from './types'
+import type {
+  Batch,
+  EvidenceId,
+  FactId,
+  GameEvent,
+  GameState,
+  ObjectId,
+  PlaceId,
+  ResidentId,
+  Scenario,
+  TopicId,
+} from './types'
+import { placesOf } from './decide'
 
 /**
  * Public entries describe what the player did or witnessed. They carry no
@@ -34,6 +46,13 @@ export interface PublicView {
   log: PublicEntry[]
   canEndPeriod: boolean
   endPeriodCost: number
+  /** What the player can attempt right now. Availability, never outcomes. */
+  actions: {
+    places: PlaceId[]
+    asks: { target: ResidentId; topic: TopicId }[]
+    objects: ObjectId[]
+    helpFrom: ResidentId[]
+  }
 }
 
 function toPublic(ev: GameEvent): PublicEntry | null {
@@ -86,6 +105,16 @@ export function publicView(scenario: Scenario, state: GameState, batches: readon
     log,
     canEndPeriod: closes && state.budget > 0,
     endPeriodCost: state.budget,
+    actions: {
+      places: [...placesOf(scenario)].sort(),
+      asks: scenario.asks
+        .filter((a) => schedule[a.target] === state.place)
+        .map((a) => ({ target: a.target, topic: a.topic })),
+      objects: Object.entries(scenario.objects)
+        .filter(([id, o]) => o.place === state.place && !state.evidence.includes(o.evidence) && (!o.unlockedByHelpFrom || state.unlocked.includes(id)))
+        .map(([id]) => id),
+      helpFrom: scenario.helps.filter((h) => schedule[h.resident] === state.place).map((h) => h.resident),
+    },
   }
 }
 
