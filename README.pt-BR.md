@@ -66,7 +66,7 @@ A ideia é rodar tudo no navegador. O TypeScript cuida de quem sabe o quê e de 
 
 ## O que tem no repositório
 
-**Etapa atual — Direção de arte aprovada.** Esta primeira edição documenta o universo visual do jogo. Ainda não há uma versão jogável.
+**Etapa atual — Primeiro protótipo jogável autorizado.** Esta primeira edição documenta o universo visual do jogo. Ainda não há uma versão jogável.
 
 - [Bíblia visual · Português · 16 páginas](docs/Boca-Miuda-C09.pdf)
 - [Visual Bible · English · 16 pages](docs/Boca-Miuda-Visual-Bible-EN.pdf)
@@ -81,6 +81,9 @@ O código-fonte original do software segue a [licença MIT](LICENSE-CODE). Todos
 
 **Raabe** · Direção e produção  
 **Carminha (ChatGPT, OpenAI)** · Colaboração com IA em design narrativo, mecânicas, arte e documentação
+
+**Claude Code** · Revisão técnica  
+**Muse** · Protótipos de UX e testes em navegador
 
 [Créditos](CONTRIBUTORS.md) · [Design do jogo](docs/GDD.md) · [Fluxo de desenvolvimento](CONTRIBUTING.md)
 
