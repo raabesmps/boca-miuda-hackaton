@@ -77,4 +77,11 @@ The books include the opening scene and a worked example of a witness account. T
 
 The [MIT License](LICENSE-CODE) covers original software source code only. All rights in creative content are reserved to the extent protected by law. See the [licensing notice](LICENSE) for the scope of each category.
 
+## Credits
+
+**Raabe** · Game direction and production  
+**Lucien (ChatGPT, OpenAI)** · AI contributor to narrative design, mechanics, art and documentation
+
+[Credits](CONTRIBUTORS.md) · [Game design](docs/GDD.md) · [Development workflow](CONTRIBUTING.md)
+
 *Boca Miúda · A game by Fuxico Studios*
