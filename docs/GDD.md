@@ -1,6 +1,6 @@
 # Boca Miúda · Game design document
 
-**Public edition · Approved scope v0.2 · Pre-production**  
+**Public edition · Approved scope v0.2 · B1 prototype authorized**  
 [Visual Bible (EN)](Boca-Miuda-Visual-Bible-EN.pdf) · [Bíblia visual (PT-BR)](Boca-Miuda-C09.pdf)
 
 ## The first five minutes
@@ -49,7 +49,7 @@ Keep separate records of what happened, what a person believes and what they cho
 4. Record the report ID, root, parent, period, speaker, listener, topic, version, certainty and reason for change. Never overwrite earlier reports.
 5. Keep conflicting accounts. The three most recent reports guide conversation. Clues and promises persist. Two reports with one root count as one source.
 
-Trust is directional, from −2 to +2. Each resident starts neutral toward the player. Proving a fact improves trust only once per fact. A disproved lie reduces trust. At −2, only public statements and corrections remain available.
+Trust is directional, from −2 to +2. Each resident starts neutral toward the player. Proving a fact improves trust only once per fact. A resident loses one point of trust in the player only if the player planted the lie, the report explicitly named the player and the resident obtained independent evidence disproving it. Apply the penalty once per resident and lie. Distorted questions and anonymous reports do not qualify. Personal refusal is a separate rule. At −2, only public statements and corrections remain available.
 
 ## Notebook, broadcast and aftermath
 
@@ -74,6 +74,12 @@ Keep the town in full view. A brief notification signals a new entry. Open a two
 Explore letting players compare two statements and annotate a possible shared source, contradiction, supporting detail or uncertainty. An annotation is a hypothesis. It cannot certify a hidden link. Keep the separate source-question unlock described above.
 
 For the game, plan six predesigned playable appearances. The three women and three men each include one white, one parda and one Black character, using Brazilian racial categories. All share the same investigative opportunities and consequences. A temporary marker is enough for the prototype. Final portraits and walk cycles come later.
+
+## First playable prototype · B1
+
+The first pull request covers project setup, repository hygiene, the deterministic engine and causal tests. The second adds the accessible demo panel, public view and local saves. Use fictional test data.
+
+For B1, selecting a destination takes the player there immediately. B4 prioritizes a guided marker with an immediate reduced-motion alternative. Estimate character animation separately after a single-character trial.
 
 ## First prototype acceptance test
 
