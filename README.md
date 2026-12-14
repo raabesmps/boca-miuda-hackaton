@@ -80,7 +80,7 @@ The [MIT License](LICENSE-CODE) covers original software source code only. All r
 ## Credits
 
 **Raabe** · Game direction and production  
-**Lucien (ChatGPT, OpenAI)** · AI contributor to narrative design, mechanics, art and documentation
+**Carminha (ChatGPT, OpenAI)** · AI contributor to narrative design, mechanics, art and documentation
 
 [Credits](CONTRIBUTORS.md) · [Game design](docs/GDD.md) · [Development workflow](CONTRIBUTING.md)
 
