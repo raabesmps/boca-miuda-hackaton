@@ -80,7 +80,7 @@ O código-fonte original do software segue a [licença MIT](LICENSE-CODE). Todos
 ## Créditos
 
 **Raabe** · Direção e produção  
-**Lucien (ChatGPT, OpenAI)** · Colaboração com IA em design narrativo, mecânicas, arte e documentação
+**Carminha (ChatGPT, OpenAI)** · Colaboração com IA em design narrativo, mecânicas, arte e documentação
 
 [Créditos](CONTRIBUTORS.md) · [Design do jogo](docs/GDD.md) · [Fluxo de desenvolvimento](CONTRIBUTING.md)
 
