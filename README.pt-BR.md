@@ -77,4 +77,11 @@ Os livros incluem a abertura e um exemplo de análise de depoimento. As ilustra�
 
 O código-fonte original do software segue a [licença MIT](LICENSE-CODE). Todos os direitos sobre o conteúdo criativo são reservados na medida da proteção aplicável. Consulte o [aviso de licenciamento](LICENSE) para conhecer a separação entre código, arte e documentação.
 
+## Créditos
+
+**Raabe** · Direção e produção  
+**Lucien (ChatGPT, OpenAI)** · Colaboração com IA em design narrativo, mecânicas, arte e documentação
+
+[Créditos](CONTRIBUTORS.md) · [Design do jogo](docs/GDD.md) · [Fluxo de desenvolvimento](CONTRIBUTING.md)
+
 *Boca Miúda · Um jogo da Fuxico Studios*
