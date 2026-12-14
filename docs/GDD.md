@@ -65,12 +65,22 @@ After the broadcast, choose a topic to reconstruct its journey. Each card compar
 - **D14 · Making amends.** A supported correction costs one action and is accepted immediately. It does not refund the earlier refusal or include another investigation. In the evening test, the correction spends the final action. The next request must wait until the following period.
 - **D15 · Choosing silence.** A player may deliberately withhold a fully supported story. The epilogue must distinguish that choice from failing to establish the facts. Evidence in the notebook never authorizes transmission by itself.
 
+## Exploration and notebook direction · D16–D29
+
+Select a destination to walk there along a predefined path. Movement itself costs no actions, advances no time and creates no extra encounters. Offer an immediate transition for reduced motion. Residents follow their schedule. The map may mark places where conversations occurred, but it must not identify private participants or reveal what they said.
+
+Keep the town in full view. A brief notification signals a new entry. Open a two-page notebook on demand and close it to resume at the same spot. There is no permanent sidebar. Distinguish what the player heard directly from a claim within that speech. Indicate known sources, unknown links and verification separately, using words as well as icons.
+
+Explore letting players compare two statements and annotate a possible shared source, contradiction, supporting detail or uncertainty. An annotation is a hypothesis. It cannot certify a hidden link. Keep the separate source-question unlock described above.
+
+For the game, plan six predesigned playable appearances. The three women and three men each include one white, one parda and one Black character, using Brazilian racial categories. All share the same investigative opportunities and consequences. A temporary marker is enough for the prototype. Final portraits and walk cycles come later.
+
 ## First prototype acceptance test
 
 Use the same schedule for both runs. In one, raise a suspicion at the bakery. In the other, investigate the radio archive. Keep all subsequent choices equal until the third period.
 
 - By evening, the player must encounter a different conversation option or an observable change in cooperation. A wording change alone fails.
-- A supported correction must reopen a path without erasing the harm.
+- Repeat the first route with the source omitted. A private link to the player cannot cause personal blame if the listener never learned it.\n- A supported correction must reopen a path without erasing the harm.
 - The postgame record must explain the difference without counting an echo as corroboration.
 - Reloading must preserve decisions without replaying a social encounter.
 
