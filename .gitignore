@@ -1,0 +1,34 @@
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+.vite/
+*.tsbuildinfo
+
+# Test and tooling reports
+playwright-report/
+test-results/
+blob-report/
+
+# Local tooling and editor state
+.serena/
+.claude/
+.vscode/
+.idea/
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+*.local
+
+# Private notes and briefings (never public)
+private/
+*.private.*
+HANDOFF*
+notes-private/
+
+# OS noise
+.DS_Store
+Thumbs.db
+npm-debug.log*
