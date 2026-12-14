@@ -66,7 +66,7 @@ The plan is to run the game entirely in your browser. TypeScript will track who 
 
 ## Inside this repository
 
-**Current stage — Art direction approved.** This first edition documents the game’s visual world. There’s no playable build yet.
+**Current stage — First playable prototype authorized.** This first edition documents the game’s visual world. There’s no playable build yet.
 
 - [Visual Bible · English · 16 pages](docs/Boca-Miuda-Visual-Bible-EN.pdf)
 - [Bíblia visual · Português · 16 páginas](docs/Boca-Miuda-C09.pdf)
@@ -81,6 +81,9 @@ The [MIT License](LICENSE-CODE) covers original software source code only. All r
 
 **Raabe** · Game direction and production  
 **Carminha (ChatGPT, OpenAI)** · AI contributor to narrative design, mechanics, art and documentation
+
+**Claude Code** · Technical review  
+**Muse** · UX prototypes and browser checks
 
 [Credits](CONTRIBUTORS.md) · [Game design](docs/GDD.md) · [Development workflow](CONTRIBUTING.md)
 
