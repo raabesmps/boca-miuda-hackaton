@@ -59,6 +59,12 @@ Before broadcasting, review the claims, selected evidence and privacy decision. 
 
 After the broadcast, choose a topic to reconstruct its journey. Each card compares the incoming and outgoing account, who spoke, when and why. Highlight the first distortion, any return to the player and the effect on trust. If nothing circulated, explain the silence and offer a replay.
 
+## Player choice and consequences
+
+- **D13 · Personal refusal.** An accusation attributed to the player can block technical help even above the general trust cutoff. Ordinary conversation remains available subject to the usual trust rules. Hidden provenance alone must never trigger personal blame.
+- **D14 · Making amends.** A supported correction costs one action and is accepted immediately. It does not refund the earlier refusal or include another investigation. In the evening test, the correction spends the final action. The next request must wait until the following period.
+- **D15 · Choosing silence.** A player may deliberately withhold a fully supported story. The epilogue must distinguish that choice from failing to establish the facts. Evidence in the notebook never authorizes transmission by itself.
+
 ## First prototype acceptance test
 
 Use the same schedule for both runs. In one, raise a suspicion at the bakery. In the other, investigate the radio archive. Keep all subsequent choices equal until the third period.
