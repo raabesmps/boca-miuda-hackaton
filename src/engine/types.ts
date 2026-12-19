@@ -158,6 +158,9 @@ export type Command = Base &
     | { kind: 'endPeriod'; confirmation: EndPeriodQuote }
   )
 
+/** A command as the UI builds it, before the engine context is attached. */
+export type CommandBody = Command extends infer C ? (C extends unknown ? Omit<C, 'commandId' | 'context'> : never) : never
+
 export type RejectCode =
   | 'UNKNOWN_PLACE'
   | 'NOT_PRESENT'
