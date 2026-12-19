@@ -1,0 +1,22 @@
+# LF for project text. Binaries are preserved as-is. No broad renormalization.
+*.md   text eol=lf
+*.ts   text eol=lf
+*.vue  text eol=lf
+*.js   text eol=lf
+*.mjs  text eol=lf
+*.json text eol=lf
+*.yml  text eol=lf
+*.yaml text eol=lf
+*.html text eol=lf
+*.css  text eol=lf
+.gitignore text eol=lf
+.gitattributes text eol=lf
+.nvmrc text eol=lf
+package-lock.json text eol=lf -diff
+
+*.jpg  binary
+*.jpeg binary
+*.png  binary
+*.gif  binary
+*.pdf  binary
+*.woff2 binary
