@@ -1,0 +1,139 @@
+{
+  "app": {
+    "title": "Boca Miúda",
+    "subtitle": "Ensaio B1 · dados fictícios · sem finais"
+  },
+  "lang": {
+    "label": "Idioma",
+    "pt-BR": "Português",
+    "en": "English"
+  },
+  "status": {
+    "period": "Período",
+    "budget": "Ações restantes",
+    "place": "Local",
+    "here": "Presentes aqui",
+    "nobody": "Ninguém"
+  },
+  "period": {
+    "0": "Segunda de manhã",
+    "1": "Segunda à tarde",
+    "2": "Segunda à noite",
+    "3": "Terça de manhã"
+  },
+  "place": {
+    "radio": "Rádio",
+    "bakery": "Padaria",
+    "repairShop": "Oficina",
+    "square": "Praça",
+    "busTerminal": "Rodoviária"
+  },
+  "resident": {
+    "r1": "Morador 1",
+    "r2": "Morador 2",
+    "r3": "Morador 3"
+  },
+  "evidence": {
+    "ev-a": "Evidência A (grátis)",
+    "ev-b": "Evidência B",
+    "ev-c": "Evidência C",
+    "ev-d": "Evidência D",
+    "ev-e": "Evidência E",
+    "ev-f": "Evidência F"
+  },
+  "object": {
+    "obj-b": "Examinar o objeto B",
+    "obj-c": "Examinar o objeto C",
+    "obj-d": "Examinar o objeto D",
+    "obj-e": "Examinar o objeto E",
+    "obj-f": "Examinar o trecho indicado"
+  },
+  "topic": {
+    "t-presence": "uma pergunta de presença",
+    "t-chat": "uma conversa comum"
+  },
+  "ask": {
+    "presence": "Disse que não sabe ao certo e que vai pensar.",
+    "chat": "Respondeu com cortesia."
+  },
+  "ui": {
+    "travelTitle": "Ir para (grátis, chegada imediata)",
+    "free": "grátis",
+    "cost": "{n} ação | {n} ações",
+    "actionsTitle": "O que fazer aqui",
+    "ask": "Perguntar a {target}: {topic}",
+    "present": "Apresentar a {target}",
+    "correct": "Corrigir com {target}",
+    "help": "Pedir ajuda a {target} com a evidência escolhida",
+    "evidenceLabel": "Evidência a usar",
+    "noEvidence": "Nenhuma evidência",
+    "endPeriod": "Encerrar o período",
+    "endCost": "Encerrar o período gasta as {n} ações que restam.",
+    "confirm": "Confirmar",
+    "cancel": "Cancelar",
+    "noActions": "Nada para fazer aqui agora.",
+    "notebook": "Caderno",
+    "heard": "Ouvido diretamente (afirmação, não comprovada)",
+    "heardFrom": "{source}: {answer}",
+    "verified": "Fatos apoiados por evidência em mãos",
+    "none": "Nada ainda.",
+    "log": "Registro",
+    "demo": "Roteiro de demonstração",
+    "demoDefault": "Segundo repasse cita a origem",
+    "demoOmitted": "Segundo repasse omite a origem",
+    "restart": "Recomeçar",
+    "restartConfirm": "Recomeçar guarda a gravação atual em quarentena e começa um jogo novo. Continuar?",
+    "restartFailed": "Não foi possível guardar a gravação antiga. Nada foi apagado.",
+    "stale": "O contexto mudou. Confira o custo e confirme de novo.",
+    "demoComplete": "Fim da demonstração B1. Não há finais nesta versão."
+  },
+  "reject": {
+    "UNKNOWN_PLACE": "Local desconhecido.",
+    "NOT_PRESENT": "Essa pessoa não está aqui neste período.",
+    "WRONG_PLACE": "Isso não está aqui.",
+    "UNKNOWN_TOPIC": "Sem esse assunto.",
+    "UNKNOWN_OBJECT": "Objeto desconhecido.",
+    "OBJECT_LOCKED": "Ainda não é possível examinar isso.",
+    "ALREADY_HAVE": "Isso já foi feito.",
+    "MISSING_EVIDENCE": "Você não tem essa evidência.",
+    "TRUST_TOO_LOW": "A confiança está baixa demais para isso. Só falas públicas e correções seguem abertas.",
+    "NO_BUDGET": "Sem ações restantes.",
+    "CONTEXT_CHANGED": "O período mudou. Tente de novo.",
+    "STALE_CONFIRMATION": "O contexto mudou. Confira o custo e confirme de novo.",
+    "NO_CLOSING": "Este período não fecha na demonstração.",
+    "NOTHING_TO_CORRECT": "Não há nada a corrigir com isso.",
+    "UNKNOWN_RUMOR": "Invenção desconhecida.",
+    "RUMOR_USED": "Essa invenção já foi usada.",
+    "UNKNOWN_RESIDENT": "Pessoa desconhecida.",
+    "NO_HELP_AVAILABLE": "Essa pessoa não oferece ajuda."
+  },
+  "log": {
+    "travel": "Você foi para {place}.",
+    "answer": "{target} respondeu sobre {topic}.",
+    "evidence": "Você obteve {evidence}.",
+    "proven": "{target} aceitou como fato: {fact}.",
+    "planted": "Você plantou uma invenção com {target}.",
+    "helpGranted": "{target} ajudou.",
+    "helpRefusedAttributed": "{target} recusou a ajuda técnica: ouviu uma acusação atribuída a você.",
+    "helpRefusedTrust": "{target} recusou a ajuda: confiança baixa demais.",
+    "correctionAccepted": "{target} aceitou a correção na hora.",
+    "encounterMarked": "{place}: houve uma conversa privada ({period}).",
+    "periodOpened": "Começa: {period}."
+  },
+  "fact": {
+    "fact-a": "Fato A",
+    "fact-b": "Fato B",
+    "fact-c": "Fato C",
+    "fact-d": "Fato D",
+    "fact-e": "Fato E",
+    "fact-f": "Fato F"
+  },
+  "save": {
+    "saved": "Gravação local em dia.",
+    "blocked": "Há uma gravação ilegível ou de versão mais nova. Ela foi preservada e nada será gravado por cima. Você joga só em memória até recomeçar.",
+    "memory": "O armazenamento local falhou ou está cheio. Você joga em memória e o progresso será perdido ao fechar.",
+    "conflict": "Outra aba alterou a gravação. Este jogo parou de gravar para não sobrescrever.",
+    "readonly": "Outra aba é a gravadora. Esta não grava.",
+    "limits": "Limites: com duas abas abertas, a proteção é parcial (o armazenamento do navegador não tem gravação atômica). Use uma aba por partida. Uma soma de verificação detecta dano acidental, não alteração intencional."
+  }
+}

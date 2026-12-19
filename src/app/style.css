@@ -1,0 +1,33 @@
+:root {
+  --bg: #fbf6ec;
+  --fg: #231a12;
+  --muted: #5d4e40;
+  --line: #c9b79b;
+  --accent: #7a2e12;
+  --accent-fg: #fff;
+  --warn-bg: #fff1cf;
+  --focus: #0b57d0;
+  font-family: system-ui, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); line-height: 1.45; }
+main { max-width: 64rem; margin: 0 auto; padding: 1rem; }
+h1 { margin: 0; font-size: 1.6rem; }
+h2 { font-size: 1.1rem; margin: 1.2rem 0 0.4rem; }
+.sub, .muted { color: var(--muted); }
+section { border-top: 1px solid var(--line); padding-top: 0.4rem; }
+ul { margin: 0.3rem 0; padding-left: 1.2rem; }
+.row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+button, select {
+  font: inherit; padding: 0.45rem 0.8rem; border: 1px solid var(--accent); border-radius: 0.3rem;
+  background: var(--bg); color: var(--accent); cursor: pointer; min-height: 2.4rem;
+}
+button.primary { background: var(--accent); color: var(--accent-fg); }
+button[aria-current='true'] { background: var(--accent); color: var(--accent-fg); }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.banner { background: var(--warn-bg); border: 1px solid #c58b00; padding: 0.5rem 0.8rem; border-radius: 0.3rem; margin: 0.5rem 0; }
+.confirm { border: 2px solid var(--accent); padding: 0.6rem; margin: 0.5rem 0; border-radius: 0.3rem; }
+.cost { font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) { button { transition: background-color 0.1s; } }
