@@ -76,7 +76,7 @@ describe('route with the accusation chain (A)', () => {
 })
 
 describe('route without the question (B)', () => {
-  it('no accusation exists and Amaro-alias helps in the same request', () => {
+  it('no accusation exists and the same request is granted', () => {
     const d = driver(createRehearsal())
     const e = monday(d, FIRST_ARCHIVE, 'passage')
     const events = e.log.flatMap((b) => b.events)
@@ -111,12 +111,12 @@ describe('route with the origin omitted (C)', () => {
     const c = driver(createRehearsal({ omitsOrigin: ['r2'] }), 'x')
     const e = monday(c, FIRST_ASK, 'passage')
 
-    const atAmaro = heldBy(e, 'r3')[0]
-    const atZuleide = heldBy(e, 'r2')[0]
-    expect(atAmaro).toMatchObject({ informant: 'r2', claimedOrigin: null })
-    expect(atZuleide).toMatchObject({ informant: 'r1', claimedOrigin: 'player' })
+    const atListener = heldBy(e, 'r3')[0]
+    const atRelay = heldBy(e, 'r2')[0]
+    expect(atListener).toMatchObject({ informant: 'r2', claimedOrigin: null })
+    expect(atRelay).toMatchObject({ informant: 'r1', claimedOrigin: 'player' })
     const reports = internalView(e.state).reports
-    expect(reports[atAmaro?.reportId ?? '']?.rootId).toBe(reports[atZuleide?.reportId ?? '']?.rootId)
+    expect(reports[atListener?.reportId ?? '']?.rootId).toBe(reports[atRelay?.reportId ?? '']?.rootId)
     expect(e.state.blocks['r3']).toBeUndefined()
     expect(e.log.flatMap((b) => b.events).some((ev) => ev.type === 'HelpGranted')).toBe(true)
     // The same command list was sent in both runs.
