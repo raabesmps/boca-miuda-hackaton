@@ -138,3 +138,14 @@ describe('the save session', () => {
     expect(store.get(SAVE_KEY)).toBeNull()
   })
 })
+
+describe('restart from a tab that must not write', () => {
+  it.each(['readonly', 'conflict'] as const)('leaves the stored save alone when %s', (status) => {
+    const store = new MemoryStore()
+    store.set(SAVE_KEY, 'writer-data')
+    const s = new SaveSession(store)
+    s.status = status
+    expect(s.restart()).toBe(false)
+    expect(store.get(SAVE_KEY)).toBe('writer-data')
+  })
+})
