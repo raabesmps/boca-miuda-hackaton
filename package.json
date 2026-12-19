@@ -13,7 +13,7 @@
     "preview": "vite preview",
     "typecheck": "vue-tsc --noEmit",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "node scripts/test.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
