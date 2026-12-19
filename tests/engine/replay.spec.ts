@@ -53,3 +53,20 @@ describe('replay and idempotency', () => {
     expect(() => replay(e.scenario, tampered)).toThrow(ReplayError)
   })
 })
+
+describe('strict replay', () => {
+  const log = () => structuredClone(monday(driver(createRehearsal()), FIRST_ASK, 'none').log) as ReturnType<typeof monday>['log']
+
+  it('rejects an unknown event type', () => {
+    const bad = log()
+    Object.assign(bad[0]!.events[0]!, { type: 'Invented' })
+    expect(() => replay(createRehearsal(), bad)).toThrow(ReplayError)
+  })
+
+  it('rejects a cost that leaves a balance that is not a whole number', () => {
+    const bad = log()
+    const spent = bad.flatMap((b) => [...b.events]).find((ev) => ev.type === 'ActionSpent')!
+    Object.assign(spent, { cost: 'x' })
+    expect(() => replay(createRehearsal(), bad)).toThrow(ReplayError)
+  })
+})
