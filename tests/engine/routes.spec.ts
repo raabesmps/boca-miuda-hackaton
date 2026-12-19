@@ -169,3 +169,13 @@ describe('public projection', () => {
     expect(entry).toEqual({ kind: 'helpRefused', target: 'r3', reason: 'attributed-accusation' })
   })
 })
+
+describe('end of the demonstration', () => {
+  it('stops after the first paid request on the last morning, with one action left', () => {
+    const d = driver(createRehearsal())
+    const e = monday(d, FIRST_ASK, 'correct')
+    expect(publicView(e.scenario, e.state, e.log).demoComplete).toBe(false)
+    d.mustApply({ kind: 'requestHelp', target: 'r3', evidence: 'ev-a' })
+    expect(publicView(e.scenario, e.state, e.log)).toMatchObject({ demoComplete: true, budget: 1 })
+  })
+})
