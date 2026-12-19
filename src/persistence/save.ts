@@ -190,6 +190,7 @@ export class SaveSession {
    * copied to a quarantine key and only then cleared. Returns false if it could not be kept.
    */
   restart(): boolean {
+    if (this.status === 'readonly' || this.status === 'conflict') return false
     try {
       const current = this.store.get(SAVE_KEY)
       if (current !== null) {
@@ -205,7 +206,7 @@ export class SaveSession {
     }
     this.lastRaw = null
     this.heldRaw = null
-    if (this.status === 'blocked' || this.status === 'memory' || this.status === 'conflict') this.status = 'saved'
+    if (this.status === 'blocked' || this.status === 'memory') this.status = 'saved'
     return true
   }
 }
