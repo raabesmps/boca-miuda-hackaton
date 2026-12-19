@@ -114,6 +114,8 @@ export function evolve(state: GameState, ev: GameEvent): GameState {
     case 'EncounterSilent':
     case 'PeriodClosed':
       break
+    default:
+      throw new ReplayError(`unknown event type at ${(ev as { seq: number }).seq}`)
   }
   return s
 }
@@ -144,7 +146,7 @@ export function replay(scenario: Scenario, batches: readonly Batch[]): GameState
       if (ev.seq !== s.seq + 1) throw new ReplayError(`event ${ev.seq} out of order`)
       if (ev.commandId !== batch.commandId) throw new ReplayError(`event ${ev.seq} has a foreign command`)
       s = evolve(s, ev)
-      if (s.budget < 0) throw new ReplayError(`negative budget at event ${ev.seq}`)
+      if (!Number.isInteger(s.budget) || s.budget < 0) throw new ReplayError(`invalid budget at event ${ev.seq}`)
     }
     s = finishBatch(s, batch)
   }
