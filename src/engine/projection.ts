@@ -1,6 +1,18 @@
 // SPDX-License-Identifier: MIT
 import { TRUST_MIN } from './constants'
-import type { Batch, EvidenceId, FactId, GameEvent, GameState, PlaceId, ResidentId, Scenario, TopicId } from './types'
+import type {
+  Batch,
+  EvidenceId,
+  FactId,
+  GameEvent,
+  GameState,
+  ObjectId,
+  PlaceId,
+  ResidentId,
+  Scenario,
+  TopicId,
+} from './types'
+import { placesOf } from './decide'
 
 /**
  * Public entries describe what the player did or witnessed. They carry no
@@ -34,6 +46,15 @@ export interface PublicView {
   log: PublicEntry[]
   canEndPeriod: boolean
   endPeriodCost: number
+  /** True after the first paid question or request of the last period, or when no action is left there. */
+  demoComplete: boolean
+  /** What the player can attempt right now. Availability, never outcomes. */
+  actions: {
+    places: PlaceId[]
+    asks: { target: ResidentId; topic: TopicId }[]
+    objects: ObjectId[]
+    helpFrom: ResidentId[]
+  }
 }
 
 function toPublic(ev: GameEvent): PublicEntry | null {
@@ -63,6 +84,19 @@ function toPublic(ev: GameEvent): PublicEntry | null {
   }
 }
 
+function isDemoComplete(scenario: Scenario, state: GameState, batches: readonly Batch[]): boolean {
+  if (state.period < scenario.periods - 1) return false
+  if (state.budget === 0) return true
+  let last = false
+  for (const batch of batches)
+    for (const ev of batch.events) {
+      if (ev.type === 'PeriodOpened') last = ev.period === scenario.periods - 1
+      else if (last && (ev.type === 'QuestionAnswered' || ev.type === 'HelpGranted' || ev.type === 'HelpRefused'))
+        return true
+    }
+  return false
+}
+
 export function publicView(scenario: Scenario, state: GameState, batches: readonly Batch[]): PublicView {
   const schedule = { ...(scenario.schedule[state.period] ?? {}) }
   const log: PublicEntry[] = []
@@ -82,10 +116,21 @@ export function publicView(scenario: Scenario, state: GameState, batches: readon
     schedule,
     evidence: [...state.evidence],
     heard,
-    verified: [...new Set(Object.keys(state.proven).map((k) => k.split('|')[1] as string))],
+    verified: [...new Set(state.evidence.flatMap((e) => scenario.evidence[e]?.fact ?? []))],
+    demoComplete: isDemoComplete(scenario, state, batches),
     log,
     canEndPeriod: closes && state.budget > 0,
     endPeriodCost: state.budget,
+    actions: {
+      places: [...placesOf(scenario)].sort(),
+      asks: scenario.asks
+        .filter((a) => schedule[a.target] === state.place)
+        .map((a) => ({ target: a.target, topic: a.topic })),
+      objects: Object.entries(scenario.objects)
+        .filter(([id, o]) => o.place === state.place && !state.evidence.includes(o.evidence) && (!o.unlockedByHelpFrom || state.unlocked.includes(id)))
+        .map(([id]) => id),
+      helpFrom: scenario.helps.filter((h) => schedule[h.resident] === state.place).map((h) => h.resident),
+    },
   }
 }
 

@@ -1,0 +1,139 @@
+{
+  "app": {
+    "title": "Boca Miúda",
+    "subtitle": "B1 rehearsal · fictional data · no endings"
+  },
+  "lang": {
+    "label": "Language",
+    "pt-BR": "Português",
+    "en": "English"
+  },
+  "status": {
+    "period": "Period",
+    "budget": "Actions left",
+    "place": "Place",
+    "here": "Here now",
+    "nobody": "Nobody"
+  },
+  "period": {
+    "0": "Monday morning",
+    "1": "Monday afternoon",
+    "2": "Monday evening",
+    "3": "Tuesday morning"
+  },
+  "place": {
+    "radio": "Radio station",
+    "bakery": "Bakery",
+    "repairShop": "Repair shop",
+    "square": "Square",
+    "busTerminal": "Bus terminal"
+  },
+  "resident": {
+    "r1": "Resident 1",
+    "r2": "Resident 2",
+    "r3": "Resident 3"
+  },
+  "evidence": {
+    "ev-a": "Evidence A (free)",
+    "ev-b": "Evidence B",
+    "ev-c": "Evidence C",
+    "ev-d": "Evidence D",
+    "ev-e": "Evidence E",
+    "ev-f": "Evidence F"
+  },
+  "object": {
+    "obj-b": "Examine object B",
+    "obj-c": "Examine object C",
+    "obj-d": "Examine object D",
+    "obj-e": "Examine object E",
+    "obj-f": "Examine the indicated passage"
+  },
+  "topic": {
+    "t-presence": "a question about presence",
+    "t-chat": "ordinary talk"
+  },
+  "ask": {
+    "presence": "Said they are not sure and will think about it.",
+    "chat": "Answered politely."
+  },
+  "ui": {
+    "travelTitle": "Go to (free, instant arrival)",
+    "free": "free",
+    "cost": "{n} action | {n} actions",
+    "actionsTitle": "What to do here",
+    "ask": "Ask {target}: {topic}",
+    "present": "Present to {target}",
+    "correct": "Correct with {target}",
+    "help": "Ask {target} for help with the chosen evidence",
+    "evidenceLabel": "Evidence to use",
+    "noEvidence": "No evidence",
+    "endPeriod": "End the period",
+    "endCost": "Ending the period spends the {n} remaining actions.",
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "noActions": "Nothing to do here right now.",
+    "notebook": "Notebook",
+    "heard": "Heard directly (a claim, not proven)",
+    "heardFrom": "{source}: {answer}",
+    "verified": "Facts backed by evidence in hand",
+    "none": "Nothing yet.",
+    "log": "Record",
+    "demo": "Demo script",
+    "demoDefault": "Second relay names the origin",
+    "demoOmitted": "Second relay omits the origin",
+    "restart": "Restart",
+    "restartConfirm": "Restarting keeps the current save in quarantine and starts a new game. Continue?",
+    "restartFailed": "The old save could not be kept. Nothing was erased.",
+    "stale": "The context changed. Check the cost and confirm again.",
+    "demoComplete": "End of the B1 demonstration. This version has no endings."
+  },
+  "reject": {
+    "UNKNOWN_PLACE": "Unknown place.",
+    "NOT_PRESENT": "That person is not here this period.",
+    "WRONG_PLACE": "That is not here.",
+    "UNKNOWN_TOPIC": "No such topic.",
+    "UNKNOWN_OBJECT": "Unknown object.",
+    "OBJECT_LOCKED": "You cannot examine that yet.",
+    "ALREADY_HAVE": "That is already done.",
+    "MISSING_EVIDENCE": "You do not have that evidence.",
+    "TRUST_TOO_LOW": "Trust is too low for that. Only public talk and corrections stay open.",
+    "NO_BUDGET": "No actions left.",
+    "CONTEXT_CHANGED": "The period changed. Try again.",
+    "STALE_CONFIRMATION": "The context changed. Check the cost and confirm again.",
+    "NO_CLOSING": "This period does not close in the demo.",
+    "NOTHING_TO_CORRECT": "There is nothing to correct with that.",
+    "UNKNOWN_RUMOR": "Unknown invention.",
+    "RUMOR_USED": "That invention was already used.",
+    "UNKNOWN_RESIDENT": "Unknown person.",
+    "NO_HELP_AVAILABLE": "That person offers no help."
+  },
+  "log": {
+    "travel": "You went to {place}.",
+    "answer": "{target} answered about {topic}.",
+    "evidence": "You obtained {evidence}.",
+    "proven": "{target} accepted as fact: {fact}.",
+    "planted": "You planted an invention with {target}.",
+    "helpGranted": "{target} helped.",
+    "helpRefusedAttributed": "{target} refused technical help: they heard an accusation attributed to you.",
+    "helpRefusedTrust": "{target} refused help: trust is too low.",
+    "correctionAccepted": "{target} accepted the correction at once.",
+    "encounterMarked": "{place}: a private conversation took place ({period}).",
+    "periodOpened": "Now: {period}."
+  },
+  "fact": {
+    "fact-a": "Fact A",
+    "fact-b": "Fact B",
+    "fact-c": "Fact C",
+    "fact-d": "Fact D",
+    "fact-e": "Fact E",
+    "fact-f": "Fact F"
+  },
+  "save": {
+    "saved": "Local save is up to date.",
+    "blocked": "A save that is unreadable or from a newer version was found. It is preserved and nothing will be written over it. You play in memory only until you restart.",
+    "memory": "Local storage failed or is full. You are playing in memory and progress will be lost on close.",
+    "conflict": "Another tab changed the save. This game stopped saving so it does not overwrite it.",
+    "readonly": "Another tab is the writer. This one does not save.",
+    "limits": "Limits: with two tabs open, protection is partial (browser storage has no atomic write). Use one tab per game. A checksum detects accidental damage, not deliberate edits."
+  }
+}
