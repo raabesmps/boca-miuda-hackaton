@@ -2,7 +2,7 @@
 # checked too. It only reads the repository and uses no secrets. The job names
 # (docs, checks, e2e (chromium), e2e (firefox)) are the required checks of
 # main, so they must stay stable and no job may be skipped. The confidential
-# guard lives in guard.yml.
+# guard lives in guard.yml and reports the status "guard".
 #
 # External actions are pinned to full commit SHAs. Review them before moving
 # a pin: resolve the new tag, compare it with a second lookup, and read the
@@ -67,7 +67,6 @@ jobs:
 
   e2e:
     name: e2e (${{ matrix.browser }})
-    needs: checks
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
