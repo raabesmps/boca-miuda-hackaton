@@ -19,6 +19,26 @@ export default tseslint.config(
     },
   },
   {
+    // The interface reads the public projection only: never engine internals,
+    // and the components never touch the engine at all (type imports excepted).
+    files: ['src/app/**/*.{ts,vue}'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        { patterns: [{ group: ['../engine/*', '../../engine/*'], message: 'Import from the engine index only.' }] },
+      ],
+    },
+  },
+  {
+    files: ['src/app/**/*.vue'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        { patterns: [{ group: ['../engine', '../engine/*', '../persistence/*'], allowTypeImports: true, message: 'Components receive the public view from useGame.' }] },
+      ],
+    },
+  },
+  {
     // The rules engine stays pure: no UI, no clock, no randomness, no storage.
     files: ['src/engine/**/*.ts'],
     rules: {
