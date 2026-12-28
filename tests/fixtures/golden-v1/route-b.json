@@ -1,0 +1,1218 @@
+{
+ "meta": {
+  "source": "98a6a3f",
+  "note": "Recorded from the homologated v1 engine. Never re-record from a newer engine."
+ },
+ "variant": {
+  "omitsOrigin": []
+ },
+ "commands": [
+  {
+   "kind": "travel",
+   "place": "p1",
+   "commandId": "c1",
+   "context": {
+    "period": 0
+   }
+  },
+  {
+   "kind": "examine",
+   "object": "obj-b",
+   "commandId": "c2",
+   "context": {
+    "period": 0
+   }
+  },
+  {
+   "kind": "travel",
+   "place": "p3",
+   "commandId": "c3",
+   "context": {
+    "period": 0
+   }
+  },
+  {
+   "kind": "examine",
+   "object": "obj-c",
+   "commandId": "c4",
+   "context": {
+    "period": 0
+   }
+  },
+  {
+   "kind": "travel",
+   "place": "p4",
+   "commandId": "c5",
+   "context": {
+    "period": 1
+   }
+  },
+  {
+   "kind": "examine",
+   "object": "obj-d",
+   "commandId": "c6",
+   "context": {
+    "period": 1
+   }
+  },
+  {
+   "kind": "travel",
+   "place": "p2",
+   "commandId": "c7",
+   "context": {
+    "period": 1
+   }
+  },
+  {
+   "kind": "examine",
+   "object": "obj-e",
+   "commandId": "c8",
+   "context": {
+    "period": 1
+   }
+  },
+  {
+   "kind": "travel",
+   "place": "p3",
+   "commandId": "c9",
+   "context": {
+    "period": 2
+   }
+  },
+  {
+   "kind": "requestHelp",
+   "target": "r3",
+   "evidence": "ev-a",
+   "commandId": "c10",
+   "context": {
+    "period": 2
+   }
+  },
+  {
+   "kind": "examine",
+   "object": "obj-f",
+   "commandId": "c11",
+   "context": {
+    "period": 2
+   }
+  }
+ ],
+ "batches": [
+  {
+   "n": 1,
+   "commandId": "c1",
+   "events": [
+    {
+     "type": "Traveled",
+     "place": "p1",
+     "seq": 1,
+     "commandId": "c1"
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "commandId": "c2",
+   "events": [
+    {
+     "type": "EvidenceAcquired",
+     "evidence": "ev-b",
+     "object": "obj-b",
+     "seq": 2,
+     "commandId": "c2"
+    },
+    {
+     "type": "ActionSpent",
+     "cost": 1,
+     "reason": "action",
+     "seq": 3,
+     "commandId": "c2"
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "commandId": "c3",
+   "events": [
+    {
+     "type": "Traveled",
+     "place": "p3",
+     "seq": 4,
+     "commandId": "c3"
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "commandId": "c4",
+   "events": [
+    {
+     "type": "EvidenceAcquired",
+     "evidence": "ev-c",
+     "object": "obj-c",
+     "seq": 5,
+     "commandId": "c4"
+    },
+    {
+     "type": "ActionSpent",
+     "cost": 1,
+     "reason": "action",
+     "seq": 6,
+     "commandId": "c4"
+    },
+    {
+     "type": "EncounterSilent",
+     "period": 0,
+     "slot": 0,
+     "reason": "nothing-to-say",
+     "seq": 7,
+     "commandId": "c4"
+    },
+    {
+     "type": "EncounterSilent",
+     "period": 0,
+     "slot": 1,
+     "reason": "inactive",
+     "seq": 8,
+     "commandId": "c4"
+    },
+    {
+     "type": "PeriodClosed",
+     "period": 0,
+     "seq": 9,
+     "commandId": "c4"
+    },
+    {
+     "type": "PeriodOpened",
+     "period": 1,
+     "budget": 2,
+     "seq": 10,
+     "commandId": "c4"
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "commandId": "c5",
+   "events": [
+    {
+     "type": "Traveled",
+     "place": "p4",
+     "seq": 11,
+     "commandId": "c5"
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "commandId": "c6",
+   "events": [
+    {
+     "type": "EvidenceAcquired",
+     "evidence": "ev-d",
+     "object": "obj-d",
+     "seq": 12,
+     "commandId": "c6"
+    },
+    {
+     "type": "ActionSpent",
+     "cost": 1,
+     "reason": "action",
+     "seq": 13,
+     "commandId": "c6"
+    }
+   ]
+  },
+  {
+   "n": 7,
+   "commandId": "c7",
+   "events": [
+    {
+     "type": "Traveled",
+     "place": "p2",
+     "seq": 14,
+     "commandId": "c7"
+    }
+   ]
+  },
+  {
+   "n": 8,
+   "commandId": "c8",
+   "events": [
+    {
+     "type": "EvidenceAcquired",
+     "evidence": "ev-e",
+     "object": "obj-e",
+     "seq": 15,
+     "commandId": "c8"
+    },
+    {
+     "type": "ActionSpent",
+     "cost": 1,
+     "reason": "action",
+     "seq": 16,
+     "commandId": "c8"
+    },
+    {
+     "type": "EncounterSilent",
+     "period": 1,
+     "slot": 0,
+     "reason": "nothing-to-say",
+     "seq": 17,
+     "commandId": "c8"
+    },
+    {
+     "type": "EncounterSilent",
+     "period": 1,
+     "slot": 1,
+     "reason": "inactive",
+     "seq": 18,
+     "commandId": "c8"
+    },
+    {
+     "type": "PeriodClosed",
+     "period": 1,
+     "seq": 19,
+     "commandId": "c8"
+    },
+    {
+     "type": "PeriodOpened",
+     "period": 2,
+     "budget": 2,
+     "seq": 20,
+     "commandId": "c8"
+    }
+   ]
+  },
+  {
+   "n": 9,
+   "commandId": "c9",
+   "events": [
+    {
+     "type": "Traveled",
+     "place": "p3",
+     "seq": 21,
+     "commandId": "c9"
+    }
+   ]
+  },
+  {
+   "n": 10,
+   "commandId": "c10",
+   "events": [
+    {
+     "type": "HelpGranted",
+     "target": "r3",
+     "unlocks": "obj-f",
+     "seq": 22,
+     "commandId": "c10"
+    },
+    {
+     "type": "ActionSpent",
+     "cost": 1,
+     "reason": "action",
+     "seq": 23,
+     "commandId": "c10"
+    }
+   ]
+  },
+  {
+   "n": 11,
+   "commandId": "c11",
+   "events": [
+    {
+     "type": "EvidenceAcquired",
+     "evidence": "ev-f",
+     "object": "obj-f",
+     "seq": 24,
+     "commandId": "c11"
+    },
+    {
+     "type": "ActionSpent",
+     "cost": 1,
+     "reason": "action",
+     "seq": 25,
+     "commandId": "c11"
+    },
+    {
+     "type": "EncounterSilent",
+     "period": 2,
+     "slot": 0,
+     "reason": "inactive",
+     "seq": 26,
+     "commandId": "c11"
+    },
+    {
+     "type": "EncounterSilent",
+     "period": 2,
+     "slot": 1,
+     "reason": "inactive",
+     "seq": 27,
+     "commandId": "c11"
+    },
+    {
+     "type": "PeriodClosed",
+     "period": 2,
+     "seq": 28,
+     "commandId": "c11"
+    },
+    {
+     "type": "PeriodOpened",
+     "period": 3,
+     "budget": 2,
+     "seq": 29,
+     "commandId": "c11"
+    }
+   ]
+  }
+ ],
+ "viewsAfterEachCommand": [
+  {
+   "period": 0,
+   "budget": 2,
+   "place": "p1",
+   "here": [],
+   "schedule": {
+    "r1": "p2",
+    "r2": "p2",
+    "r3": "p3"
+   },
+   "evidence": [
+    "ev-a"
+   ],
+   "heard": [],
+   "verified": [
+    "fact-a"
+   ],
+   "demoComplete": false,
+   "log": [
+    {
+     "kind": "travel",
+     "place": "p1"
+    }
+   ],
+   "canEndPeriod": true,
+   "endPeriodCost": 2,
+   "actions": {
+    "places": [
+     "p1",
+     "p2",
+     "p3",
+     "p4",
+     "p5"
+    ],
+    "asks": [],
+    "objects": [
+     "obj-b"
+    ],
+    "helpFrom": []
+   }
+  },
+  {
+   "period": 0,
+   "budget": 1,
+   "place": "p1",
+   "here": [],
+   "schedule": {
+    "r1": "p2",
+    "r2": "p2",
+    "r3": "p3"
+   },
+   "evidence": [
+    "ev-a",
+    "ev-b"
+   ],
+   "heard": [],
+   "verified": [
+    "fact-a",
+    "fact-b"
+   ],
+   "demoComplete": false,
+   "log": [
+    {
+     "kind": "travel",
+     "place": "p1"
+    },
+    {
+     "kind": "evidence",
+     "evidence": "ev-b"
+    }
+   ],
+   "canEndPeriod": true,
+   "endPeriodCost": 1,
+   "actions": {
+    "places": [
+     "p1",
+     "p2",
+     "p3",
+     "p4",
+     "p5"
+    ],
+    "asks": [],
+    "objects": [],
+    "helpFrom": []
+   }
+  },
+  {
+   "period": 0,
+   "budget": 1,
+   "place": "p3",
+   "here": [
+    "r3"
+   ],
+   "schedule": {
+    "r1": "p2",
+    "r2": "p2",
+    "r3": "p3"
+   },
+   "evidence": [
+    "ev-a",
+    "ev-b"
+   ],
+   "heard": [],
+   "verified": [
+    "fact-a",
+    "fact-b"
+   ],
+   "demoComplete": false,
+   "log": [
+    {
+     "kind": "travel",
+     "place": "p1"
+    },
+    {
+     "kind": "evidence",
+     "evidence": "ev-b"
+    },
+    {
+     "kind": "travel",
+     "place": "p3"
+    }
+   ],
+   "canEndPeriod": true,
+   "endPeriodCost": 1,
+   "actions": {
+    "places": [
+     "p1",
+     "p2",
+     "p3",
+     "p4",
+     "p5"
+    ],
+    "asks": [
+     {
+      "target": "r3",
+      "topic": "t-chat"
+     }
+    ],
+    "objects": [
+     "obj-c"
+    ],
+    "helpFrom": [
+     "r3"
+    ]
+   }
+  },
+  {
+   "period": 1,
+   "budget": 2,
+   "place": "p3",
+   "here": [
+    "r2",
+    "r3"
+   ],
+   "schedule": {
+    "r1": "p4",
+    "r2": "p3",
+    "r3": "p3"
+   },
+   "evidence": [
+    "ev-a",
+    "ev-b",
+    "ev-c"
+   ],
+   "heard": [],
+   "verified": [
+    "fact-a",
+    "fact-b",
+    "fact-c"
+   ],
+   "demoComplete": false,
+   "log": [
+    {
+     "kind": "travel",
+     "place": "p1"
+    },
+    {
+     "kind": "evidence",
+     "evidence": "ev-b"
+    },
+    {
+     "kind": "travel",
+     "place": "p3"
+    },
+    {
+     "kind": "evidence",
+     "evidence": "ev-c"
+    },
+    {
+     "kind": "periodOpened",
+     "period": 1
+    }
+   ],
+   "canEndPeriod": true,
+   "endPeriodCost": 2,
+   "actions": {
+    "places": [
+     "p1",
+     "p2",
+     "p3",
+     "p4",
+     "p5"
+    ],
+    "asks": [
+     {
+      "target": "r3",
+      "topic": "t-chat"
+     }
+    ],
+    "objects": [],
+    "helpFrom": [
+     "r3"
+    ]
+   }
+  },
+  {
+   "period": 1,
+   "budget": 2,
+   "place": "p4",
+   "here": [
+    "r1"
+   ],
+   "schedule": {
+    "r1": "p4",
+    "r2": "p3",
+    "r3": "p3"
+   },
+   "evidence": [
+    "ev-a",
+    "ev-b",
+    "ev-c"
+   ],
+   "heard": [],
+   "verified": [
+    "fact-a",
+    "fact-b",
+    "fact-c"
+   ],
+   "demoComplete": false,
+   "log": [
+    {
+     "kind": "travel",
+     "place": "p1"
+    },
+    {
+     "kind": "evidence",
+     "evidence": "ev-b"
+    },
+    {
+     "kind": "travel",
+     "place": "p3"
+    },
+    {
+     "kind": "evidence",
+     "evidence": "ev-c"
+    },
+    {
+     "kind": "periodOpened",
+     "period": 1
+    },
+    {
+     "kind": "travel",
+     "place": "p4"
+    }
+   ],
+   "canEndPeriod": true,
+   "endPeriodCost": 2,
+   "actions": {
+    "places": [
+     "p1",
+     "p2",
+     "p3",
+     "p4",
+     "p5"
+    ],
+    "asks": [
+     {
+      "target": "r1",
+      "topic": "t-q1"
+     }
+    ],
+    "objects": [
+     "obj-d"
+    ],
+    "helpFrom": []
+   }
+  },
+  {
+   "period": 1,
+   "budget": 1,
+   "place": "p4",
+   "here": [
+    "r1"
+   ],
+   "schedule": {
+    "r1": "p4",
+    "r2": "p3",
+    "r3": "p3"
+   },
+   "evidence": [
+    "ev-a",
+    "ev-b",
+    "ev-c",
+    "ev-d"
+   ],
+   "heard": [],
+   "verified": [
+    "fact-a",
+    "fact-b",
+    "fact-c",
+    "fact-d"
+   ],
+   "demoComplete": false,
+   "log": [
+    {
+     "kind": "travel",
+     "place": "p1"
+    },
+    {
+     "kind": "evidence",
+     "evidence": "ev-b"
+    },
+    {
+     "kind": "travel",
+     "place": "p3"
+    },
+    {
+     "kind": "evidence",
+     "evidence": "ev-c"
+    },
+    {
+     "kind": "periodOpened",
+     "period": 1
+    },
+    {
+     "kind": "travel",
+     "place": "p4"
+    },
+    {
+     "kind": "evidence",
+     "evidence": "ev-d"
+    }
+   ],
+   "canEndPeriod": true,
+   "endPeriodCost": 1,
+   "actions": {
+    "places": [
+     "p1",
+     "p2",
+     "p3",
+     "p4",
+     "p5"
+    ],
+    "asks": [
+     {
+      "target": "r1",
+      "topic": "t-q1"
+     }
+    ],
+    "objects": [],
+    "helpFrom": []
+   }
+  },
+  {
+   "period": 1,
+   "budget": 1,
+   "place": "p2",
+   "here": [],
+   "schedule": {
+    "r1": "p4",
+    "r2": "p3",
+    "r3": "p3"
+   },
+   "evidence": [
+    "ev-a",
+    "ev-b",
+    "ev-c",
+    "ev-d"
+   ],
+   "heard": [],
+   "verified": [
+    "fact-a",
+    "fact-b",
+    "fact-c",
+    "fact-d"
+   ],
+   "demoComplete": false,
+   "log": [
+    {
+     "kind": "travel",
+     "place": "p1"
+    },
+    {
+     "kind": "evidence",
+     "evidence": "ev-b"
+    },
+    {
+     "kind": "travel",
+     "place": "p3"
+    },
+    {
+     "kind": "evidence",
+     "evidence": "ev-c"
+    },
+    {
+     "kind": "periodOpened",
+     "period": 1
+    },
+    {
+     "kind": "travel",
+     "place": "p4"
+    },
+    {
+     "kind": "evidence",
+     "evidence": "ev-d"
+    },
+    {
+     "kind": "travel",
+     "place": "p2"
+    }
+   ],
+   "canEndPeriod": true,
+   "endPeriodCost": 1,
+   "actions": {
+    "places": [
+     "p1",
+     "p2",
+     "p3",
+     "p4",
+     "p5"
+    ],
+    "asks": [],
+    "objects": [
+     "obj-e"
+    ],
+    "helpFrom": []
+   }
+  },
+  {
+   "period": 2,
+   "budget": 2,
+   "place": "p2",
+   "here": [
+    "r1"
+   ],
+   "schedule": {
+    "r1": "p2",
+    "r2": "p4",
+    "r3": "p3"
+   },
+   "evidence": [
+    "ev-a",
+    "ev-b",
+    "ev-c",
+    "ev-d",
+    "ev-e"
+   ],
+   "heard": [],
+   "verified": [
+    "fact-a",
+    "fact-b",
+    "fact-c",
+    "fact-d",
+    "fact-e"
+   ],
+   "demoComplete": false,
+   "log": [
+    {
+     "kind": "travel",
+     "place": "p1"
+    },
+    {
+     "kind": "evidence",
+     "evidence": "ev-b"
+    },
+    {
+     "kind": "travel",
+     "place": "p3"
+    },
+    {
+     "kind": "evidence",
+     "evidence": "ev-c"
+    },
+    {
+     "kind": "periodOpened",
+     "period": 1
+    },
+    {
+     "kind": "travel",
+     "place": "p4"
+    },
+    {
+     "kind": "evidence",
+     "evidence": "ev-d"
+    },
+    {
+     "kind": "travel",
+     "place": "p2"
+    },
+    {
+     "kind": "evidence",
+     "evidence": "ev-e"
+    },
+    {
+     "kind": "periodOpened",
+     "period": 2
+    }
+   ],
+   "canEndPeriod": true,
+   "endPeriodCost": 2,
+   "actions": {
+    "places": [
+     "p1",
+     "p2",
+     "p3",
+     "p4",
+     "p5"
+    ],
+    "asks": [
+     {
+      "target": "r1",
+      "topic": "t-q1"
+     }
+    ],
+    "objects": [],
+    "helpFrom": []
+   }
+  },
+  {
+   "period": 2,
+   "budget": 2,
+   "place": "p3",
+   "here": [
+    "r3"
+   ],
+   "schedule": {
+    "r1": "p2",
+    "r2": "p4",
+    "r3": "p3"
+   },
+   "evidence": [
+    "ev-a",
+    "ev-b",
+    "ev-c",
+    "ev-d",
+    "ev-e"
+   ],
+   "heard": [],
+   "verified": [
+    "fact-a",
+    "fact-b",
+    "fact-c",
+    "fact-d",
+    "fact-e"
+   ],
+   "demoComplete": false,
+   "log": [
+    {
+     "kind": "travel",
+     "place": "p1"
+    },
+    {
+     "kind": "evidence",
+     "evidence": "ev-b"
+    },
+    {
+     "kind": "travel",
+     "place": "p3"
+    },
+    {
+     "kind": "evidence",
+     "evidence": "ev-c"
+    },
+    {
+     "kind": "periodOpened",
+     "period": 1
+    },
+    {
+     "kind": "travel",
+     "place": "p4"
+    },
+    {
+     "kind": "evidence",
+     "evidence": "ev-d"
+    },
+    {
+     "kind": "travel",
+     "place": "p2"
+    },
+    {
+     "kind": "evidence",
+     "evidence": "ev-e"
+    },
+    {
+     "kind": "periodOpened",
+     "period": 2
+    },
+    {
+     "kind": "travel",
+     "place": "p3"
+    }
+   ],
+   "canEndPeriod": true,
+   "endPeriodCost": 2,
+   "actions": {
+    "places": [
+     "p1",
+     "p2",
+     "p3",
+     "p4",
+     "p5"
+    ],
+    "asks": [
+     {
+      "target": "r3",
+      "topic": "t-chat"
+     }
+    ],
+    "objects": [],
+    "helpFrom": [
+     "r3"
+    ]
+   }
+  },
+  {
+   "period": 2,
+   "budget": 1,
+   "place": "p3",
+   "here": [
+    "r3"
+   ],
+   "schedule": {
+    "r1": "p2",
+    "r2": "p4",
+    "r3": "p3"
+   },
+   "evidence": [
+    "ev-a",
+    "ev-b",
+    "ev-c",
+    "ev-d",
+    "ev-e"
+   ],
+   "heard": [],
+   "verified": [
+    "fact-a",
+    "fact-b",
+    "fact-c",
+    "fact-d",
+    "fact-e"
+   ],
+   "demoComplete": false,
+   "log": [
+    {
+     "kind": "travel",
+     "place": "p1"
+    },
+    {
+     "kind": "evidence",
+     "evidence": "ev-b"
+    },
+    {
+     "kind": "travel",
+     "place": "p3"
+    },
+    {
+     "kind": "evidence",
+     "evidence": "ev-c"
+    },
+    {
+     "kind": "periodOpened",
+     "period": 1
+    },
+    {
+     "kind": "travel",
+     "place": "p4"
+    },
+    {
+     "kind": "evidence",
+     "evidence": "ev-d"
+    },
+    {
+     "kind": "travel",
+     "place": "p2"
+    },
+    {
+     "kind": "evidence",
+     "evidence": "ev-e"
+    },
+    {
+     "kind": "periodOpened",
+     "period": 2
+    },
+    {
+     "kind": "travel",
+     "place": "p3"
+    },
+    {
+     "kind": "helpGranted",
+     "target": "r3"
+    }
+   ],
+   "canEndPeriod": true,
+   "endPeriodCost": 1,
+   "actions": {
+    "places": [
+     "p1",
+     "p2",
+     "p3",
+     "p4",
+     "p5"
+    ],
+    "asks": [
+     {
+      "target": "r3",
+      "topic": "t-chat"
+     }
+    ],
+    "objects": [
+     "obj-f"
+    ],
+    "helpFrom": [
+     "r3"
+    ]
+   }
+  },
+  {
+   "period": 3,
+   "budget": 2,
+   "place": "p3",
+   "here": [
+    "r3"
+   ],
+   "schedule": {
+    "r1": "p2",
+    "r2": "p5",
+    "r3": "p3"
+   },
+   "evidence": [
+    "ev-a",
+    "ev-b",
+    "ev-c",
+    "ev-d",
+    "ev-e",
+    "ev-f"
+   ],
+   "heard": [],
+   "verified": [
+    "fact-a",
+    "fact-b",
+    "fact-c",
+    "fact-d",
+    "fact-e",
+    "fact-f"
+   ],
+   "demoComplete": false,
+   "log": [
+    {
+     "kind": "travel",
+     "place": "p1"
+    },
+    {
+     "kind": "evidence",
+     "evidence": "ev-b"
+    },
+    {
+     "kind": "travel",
+     "place": "p3"
+    },
+    {
+     "kind": "evidence",
+     "evidence": "ev-c"
+    },
+    {
+     "kind": "periodOpened",
+     "period": 1
+    },
+    {
+     "kind": "travel",
+     "place": "p4"
+    },
+    {
+     "kind": "evidence",
+     "evidence": "ev-d"
+    },
+    {
+     "kind": "travel",
+     "place": "p2"
+    },
+    {
+     "kind": "evidence",
+     "evidence": "ev-e"
+    },
+    {
+     "kind": "periodOpened",
+     "period": 2
+    },
+    {
+     "kind": "travel",
+     "place": "p3"
+    },
+    {
+     "kind": "helpGranted",
+     "target": "r3"
+    },
+    {
+     "kind": "evidence",
+     "evidence": "ev-f"
+    },
+    {
+     "kind": "periodOpened",
+     "period": 3
+    }
+   ],
+   "canEndPeriod": false,
+   "endPeriodCost": 2,
+   "actions": {
+    "places": [
+     "p1",
+     "p2",
+     "p3",
+     "p4",
+     "p5"
+    ],
+    "asks": [
+     {
+      "target": "r3",
+      "topic": "t-chat"
+     }
+    ],
+    "objects": [],
+    "helpFrom": [
+     "r3"
+    ]
+   }
+  }
+ ],
+ "finalHoldings": {
+  "r1": [],
+  "r2": [],
+  "r3": []
+ },
+ "finalTrust": {
+  "r1": 0,
+  "r2": 0,
+  "r3": 0
+ },
+ "save": "{\"app\":\"boca-miuda\",\"version\":1,\"scenarioId\":\"rehearsal-1\",\"variant\":{\"omitsOrigin\":[]},\"batches\":[{\"n\":1,\"commandId\":\"c1\",\"events\":[{\"type\":\"Traveled\",\"place\":\"p1\",\"seq\":1,\"commandId\":\"c1\"}]},{\"n\":2,\"commandId\":\"c2\",\"events\":[{\"type\":\"EvidenceAcquired\",\"evidence\":\"ev-b\",\"object\":\"obj-b\",\"seq\":2,\"commandId\":\"c2\"},{\"type\":\"ActionSpent\",\"cost\":1,\"reason\":\"action\",\"seq\":3,\"commandId\":\"c2\"}]},{\"n\":3,\"commandId\":\"c3\",\"events\":[{\"type\":\"Traveled\",\"place\":\"p3\",\"seq\":4,\"commandId\":\"c3\"}]},{\"n\":4,\"commandId\":\"c4\",\"events\":[{\"type\":\"EvidenceAcquired\",\"evidence\":\"ev-c\",\"object\":\"obj-c\",\"seq\":5,\"commandId\":\"c4\"},{\"type\":\"ActionSpent\",\"cost\":1,\"reason\":\"action\",\"seq\":6,\"commandId\":\"c4\"},{\"type\":\"EncounterSilent\",\"period\":0,\"slot\":0,\"reason\":\"nothing-to-say\",\"seq\":7,\"commandId\":\"c4\"},{\"type\":\"EncounterSilent\",\"period\":0,\"slot\":1,\"reason\":\"inactive\",\"seq\":8,\"commandId\":\"c4\"},{\"type\":\"PeriodClosed\",\"period\":0,\"seq\":9,\"commandId\":\"c4\"},{\"type\":\"PeriodOpened\",\"period\":1,\"budget\":2,\"seq\":10,\"commandId\":\"c4\"}]},{\"n\":5,\"commandId\":\"c5\",\"events\":[{\"type\":\"Traveled\",\"place\":\"p4\",\"seq\":11,\"commandId\":\"c5\"}]},{\"n\":6,\"commandId\":\"c6\",\"events\":[{\"type\":\"EvidenceAcquired\",\"evidence\":\"ev-d\",\"object\":\"obj-d\",\"seq\":12,\"commandId\":\"c6\"},{\"type\":\"ActionSpent\",\"cost\":1,\"reason\":\"action\",\"seq\":13,\"commandId\":\"c6\"}]},{\"n\":7,\"commandId\":\"c7\",\"events\":[{\"type\":\"Traveled\",\"place\":\"p2\",\"seq\":14,\"commandId\":\"c7\"}]},{\"n\":8,\"commandId\":\"c8\",\"events\":[{\"type\":\"EvidenceAcquired\",\"evidence\":\"ev-e\",\"object\":\"obj-e\",\"seq\":15,\"commandId\":\"c8\"},{\"type\":\"ActionSpent\",\"cost\":1,\"reason\":\"action\",\"seq\":16,\"commandId\":\"c8\"},{\"type\":\"EncounterSilent\",\"period\":1,\"slot\":0,\"reason\":\"nothing-to-say\",\"seq\":17,\"commandId\":\"c8\"},{\"type\":\"EncounterSilent\",\"period\":1,\"slot\":1,\"reason\":\"inactive\",\"seq\":18,\"commandId\":\"c8\"},{\"type\":\"PeriodClosed\",\"period\":1,\"seq\":19,\"commandId\":\"c8\"},{\"type\":\"PeriodOpened\",\"period\":2,\"budget\":2,\"seq\":20,\"commandId\":\"c8\"}]},{\"n\":9,\"commandId\":\"c9\",\"events\":[{\"type\":\"Traveled\",\"place\":\"p3\",\"seq\":21,\"commandId\":\"c9\"}]},{\"n\":10,\"commandId\":\"c10\",\"events\":[{\"type\":\"HelpGranted\",\"target\":\"r3\",\"unlocks\":\"obj-f\",\"seq\":22,\"commandId\":\"c10\"},{\"type\":\"ActionSpent\",\"cost\":1,\"reason\":\"action\",\"seq\":23,\"commandId\":\"c10\"}]},{\"n\":11,\"commandId\":\"c11\",\"events\":[{\"type\":\"EvidenceAcquired\",\"evidence\":\"ev-f\",\"object\":\"obj-f\",\"seq\":24,\"commandId\":\"c11\"},{\"type\":\"ActionSpent\",\"cost\":1,\"reason\":\"action\",\"seq\":25,\"commandId\":\"c11\"},{\"type\":\"EncounterSilent\",\"period\":2,\"slot\":0,\"reason\":\"inactive\",\"seq\":26,\"commandId\":\"c11\"},{\"type\":\"EncounterSilent\",\"period\":2,\"slot\":1,\"reason\":\"inactive\",\"seq\":27,\"commandId\":\"c11\"},{\"type\":\"PeriodClosed\",\"period\":2,\"seq\":28,\"commandId\":\"c11\"},{\"type\":\"PeriodOpened\",\"period\":3,\"budget\":2,\"seq\":29,\"commandId\":\"c11\"}]}],\"checksum\":\"8ecb7087\"}"
+}
