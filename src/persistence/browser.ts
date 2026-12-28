@@ -9,7 +9,7 @@ export interface StoreChoice {
 
 export function chooseStore(): StoreChoice {
   try {
-    const probe = 'bocamiuda:v1:probe'
+    const probe = 'bocamiuda:v2:probe'
     window.localStorage.setItem(probe, '1')
     window.localStorage.removeItem(probe)
     return {
@@ -35,7 +35,7 @@ export function acquireWriterLock(onLost: () => void): Promise<boolean> {
   if (!locks) return Promise.resolve(true)
   return new Promise((resolve) => {
     locks
-      .request('bocamiuda:v1:writer', { ifAvailable: true }, (lock) => {
+      .request('bocamiuda:v2:writer', { ifAvailable: true }, (lock) => {
         if (!lock) {
           resolve(false)
           return undefined

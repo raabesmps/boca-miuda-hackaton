@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 
-const SAVE = 'bocamiuda:v1:save'
+const SAVE = 'bocamiuda:v2:save'
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name })
 const press = (page: Page, name: string | RegExp) => button(page, name).click()
 const go = (page: Page, place: string) => press(page, `${place} · free`)
@@ -140,9 +141,43 @@ for (const [label, raw] of [
     page.once('dialog', (d) => d.accept())
     await press(page, 'Restart')
     await expect(page.getByText('Local save is up to date.')).toBeVisible()
-    expect(await page.evaluate(() => localStorage.getItem('bocamiuda:v1:quarantine:1'))).toBe(raw)
+    expect(await page.evaluate(() => localStorage.getItem('bocamiuda:v2:quarantine:1'))).toBe(raw)
   })
 }
+
+// A version 1 save recorded from the homologated v1 engine (route A, corrected).
+const V1 = (JSON.parse(readFileSync(new URL('../fixtures/golden-v1/route-a-corrected.json', import.meta.url), 'utf8')) as { save: string }).save
+
+test('opens a version 1 save, copies it, and never touches the original', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate((v) => localStorage.setItem('bocamiuda:v1:save', v), V1)
+  await page.reload()
+  await expect(page.getByText(/older save was found and copied/)).toBeVisible()
+  await period(page, 'Tuesday morning')
+  expect(JSON.parse((await stored(page)) ?? '{}')).toMatchObject({ version: 2, migratedFrom: 1 })
+  expect(await page.evaluate(() => localStorage.getItem('bocamiuda:v1:save'))).toBe(V1)
+
+  // Reloading uses the new save and says nothing more about the old one.
+  await page.reload()
+  await period(page, 'Tuesday morning')
+  await expect(page.getByText(/older save was found/)).toHaveCount(0)
+
+  // Restarting must not bring the old progress back.
+  page.once('dialog', (d) => d.accept())
+  await press(page, 'Restart')
+  await page.reload()
+  await period(page, 'Monday morning')
+  expect(await page.evaluate(() => localStorage.getItem('bocamiuda:v1:save'))).toBe(V1)
+})
+
+test('an unreadable version 1 save is left alone and a new game starts', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() => localStorage.setItem('bocamiuda:v1:save', '{broken'))
+  await page.reload()
+  await expect(page.getByText(/could not be read\. It was left untouched/)).toBeVisible()
+  await period(page, 'Monday morning')
+  expect(await page.evaluate(() => localStorage.getItem('bocamiuda:v1:save'))).toBe('{broken')
+})
 
 test('warns and keeps playing in memory when storage fails', async ({ page }) => {
   await page.addInitScript(() => {

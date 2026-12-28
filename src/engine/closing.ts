@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { transmissionKey } from './evolve'
+import { knowledgeOf } from './knowledge'
 import type { EventBody, GameState, Held, Report, ResidentId, Scenario } from './types'
 import { PLAYER } from './types'
 
@@ -33,7 +34,7 @@ export function planClosing(scenario: Scenario, snap: GameState): EventBody[] {
     }
     const candidates: Candidate[] = []
     ;([[a, b], [b, a]] as const).forEach(([speaker, listener], order) => {
-      for (const held of snap.holdings[speaker] ?? []) {
+      for (const held of knowledgeOf(snap, speaker).beliefs) {
         const report = snap.reports[held.reportId]
         if (!report || held.informant === listener) continue
         if (snap.transmitted[transmissionKey(speaker, listener, report.topic)]) continue
@@ -92,7 +93,7 @@ export function planClosing(scenario: Scenario, snap: GameState): EventBody[] {
 /** Distinct roots a resident holds on a topic. Echoes of one root count once. */
 export function distinctSources(state: GameState, resident: ResidentId, topic: string): number {
   const roots = new Set<string>()
-  for (const held of state.holdings[resident] ?? []) {
+  for (const held of knowledgeOf(state, resident).beliefs) {
     const report = state.reports[held.reportId]
     if (report && report.topic === topic) roots.add(report.rootId)
   }

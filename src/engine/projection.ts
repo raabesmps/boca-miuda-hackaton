@@ -141,6 +141,7 @@ export function internalView(state: GameState) {
     blocks: Object.keys(state.blocks),
     reports: structuredClone(state.reports),
     holdings: structuredClone(state.holdings),
+    observations: structuredClone(state.observations),
     lowTrust: Object.entries(state.trust)
       .filter(([, v]) => v <= TRUST_MIN)
       .map(([k]) => k),

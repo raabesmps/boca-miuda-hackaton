@@ -6,9 +6,11 @@ import { PLAYER } from './types'
 export function initialState(scenario: Scenario): GameState {
   const trust: Record<string, number> = {}
   const holdings: GameState['holdings'] = {}
+  const observations: GameState['observations'] = {}
   for (const id of scenario.active) {
     trust[id] = TRUST_START
     holdings[id] = []
+    observations[id] = []
   }
   return {
     seq: 0,
@@ -23,6 +25,7 @@ export function initialState(scenario: Scenario): GameState {
     blocks: {},
     reports: {},
     holdings,
+    observations,
     transmitted: {},
     penalised: {},
     planted: {},
@@ -61,7 +64,13 @@ export function evolve(state: GameState, ev: GameEvent): GameState {
         informant: 'self',
         claimedOrigin: PLAYER,
         receivedPeriod: s.period,
+        // Logs written before the knowledge model carry no provenance: say so.
+        mode: ev.mode ?? 'unspecified',
+        place: s.place,
       })
+      break
+    case 'ActionObserved':
+      s.observations[ev.resident]?.push({ action: ev.action, object: ev.object, place: ev.place, period: ev.period })
       break
     case 'EvidenceAcquired':
       s.evidence.push(ev.evidence)
@@ -83,6 +92,8 @@ export function evolve(state: GameState, ev: GameEvent): GameState {
         informant: PLAYER,
         claimedOrigin: PLAYER,
         receivedPeriod: s.period,
+        mode: 'heard',
+        place: s.place,
       })
       break
     case 'HelpGranted':
@@ -101,6 +112,8 @@ export function evolve(state: GameState, ev: GameEvent): GameState {
         informant: ev.speaker,
         claimedOrigin: ev.claimedOrigin,
         receivedPeriod: ev.period,
+        mode: 'heard',
+        place: ev.place,
       })
       s.transmitted[transmissionKey(ev.speaker, ev.listener, ev.report.topic)] = true
       break
