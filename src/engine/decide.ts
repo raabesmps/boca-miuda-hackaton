@@ -2,6 +2,7 @@
 import { TRUST_DISPROVED_LIE, TRUST_MAX, TRUST_MIN, TRUST_PROVEN_FACT } from './constants'
 import { planClosing } from './closing'
 import { evolve } from './evolve'
+import { knowledgeOf } from './knowledge'
 import type {
   Command,
   EventBody,
@@ -92,7 +93,7 @@ export function decide(scenario: Scenario, state: GameState, cmd: Command): Deci
       if (!rule.public && trustOf(cmd.target) <= TRUST_MIN) return reject('TRUST_TOO_LOW')
       em.emit({ type: 'QuestionAnswered', target: cmd.target, topic: cmd.topic, answerKey: rule.answerKey })
       const seed = rule.seed
-      const known = (state.holdings[cmd.target] ?? []).some((h) => state.reports[h.reportId]?.topic === seed?.topic)
+      const known = knowledgeOf(state, cmd.target).beliefs.some((h) => state.reports[h.reportId]?.topic === seed?.topic)
       if (seed && !known) {
         const id = `rp-${state.nextReport}`
         const report: Report = {
@@ -106,7 +107,7 @@ export function decide(scenario: Scenario, state: GameState, cmd: Command): Deci
           rumorId: null,
           version: 1,
         }
-        em.emit({ type: 'ReportSeeded', holder: cmd.target, report })
+        em.emit({ type: 'ReportSeeded', holder: cmd.target, report, ...(seed.mode ? { mode: seed.mode } : {}) })
       }
       spend(scenario, em, 1, 'action')
       break
@@ -120,6 +121,13 @@ export function decide(scenario: Scenario, state: GameState, cmd: Command): Deci
       if (obj.unlockedByHelpFrom && !state.unlocked.includes(cmd.object)) return reject('OBJECT_LOCKED')
       if (state.evidence.includes(obj.evidence)) return reject('ALREADY_HAVE')
       em.emit({ type: 'EvidenceAcquired', evidence: obj.evidence, object: cmd.object })
+      // Whoever is present sees the act, if the scenario says it can be seen. Not what it showed.
+      if (scenario.observable?.some((o) => o.action === 'examine' && o.object === cmd.object)) {
+        for (const who of scenario.active) {
+          if (isHere(scenario, state, who))
+            em.emit({ type: 'ActionObserved', resident: who, action: 'examine', object: cmd.object, place: state.place, period: state.period })
+        }
+      }
       spend(scenario, em, 1, 'action')
       break
     }
@@ -130,7 +138,7 @@ export function decide(scenario: Scenario, state: GameState, cmd: Command): Deci
       if (trustOf(cmd.target) <= TRUST_MIN) return reject('TRUST_TOO_LOW')
       proveFact(scenario, em, cmd.target, cmd.evidence)
       // A planted lie, explicitly attributed to the player, is disproved by independent proof.
-      for (const held of state.holdings[cmd.target] ?? []) {
+      for (const held of knowledgeOf(state, cmd.target).beliefs) {
         const report = state.reports[held.reportId]
         if (!report || report.kind !== 'lie' || !report.plantedByPlayer || !report.rumorId) continue
         if (held.claimedOrigin !== PLAYER) continue

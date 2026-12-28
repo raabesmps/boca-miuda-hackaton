@@ -16,6 +16,18 @@ export type Party = ResidentId | typeof PLAYER
 
 // ---------------------------------------------------------------- scenario
 
+/**
+ * How a resident came to hold something. These stay distinct on purpose.
+ * - observed: saw it happen. Seeing an action is not knowing its content.
+ * - heard: received from someone else, with the claimed origin as told.
+ * - inferred: a resident's own deterministic interpretation of what was heard.
+ * - hypothesis: the player's own guess. It is never a resident's knowledge.
+ * - confirmed: backed by evidence the resident was shown. Individual to each resident.
+ * - unspecified: the provenance was not recorded (logs written before this model).
+ * B2.1 produces `heard` and `unspecified`. The others are reserved for later steps.
+ */
+export type KnowledgeMode = 'observed' | 'heard' | 'inferred' | 'hypothesis' | 'confirmed' | 'unspecified'
+
 export interface AskRule {
   target: ResidentId
   topic: TopicId
@@ -23,7 +35,7 @@ export interface AskRule {
   public: boolean
   answerKey: string
   /** An honest question can be turned into a claim by the resident. */
-  seed?: { topic: TopicId; subject: ResidentId | null }
+  seed?: { topic: TopicId; subject: ResidentId | null; /** Provenance of the seeded claim, when the scenario knows it. */ mode?: KnowledgeMode }
 }
 
 export interface ObjectRule {
@@ -58,6 +70,12 @@ export interface RumorRule {
   contradictedBy: EvidenceId
 }
 
+/** An action residents who are present can see. They see the act, not its content. */
+export interface ObservableRule {
+  action: 'examine'
+  object: ObjectId
+}
+
 export interface EncounterSlot {
   pair: readonly [ResidentId, ResidentId]
   place: PlaceId
@@ -84,6 +102,8 @@ export interface Scenario {
   rumors: Record<RumorId, RumorRule>
   /** Residents who drop the claimed origin when they pass a report on. */
   omitsOrigin: readonly ResidentId[]
+  /** Actions that can be observed by whoever is present. Anything not listed cannot. */
+  observable?: readonly ObservableRule[]
 }
 
 // ------------------------------------------------------------------ state
@@ -104,11 +124,23 @@ export interface Report {
 
 export interface Held {
   reportId: ReportId
+  /** How this holder came to have it. */
+  mode: KnowledgeMode
+  /** Where it happened, or null when unknown. */
+  place: PlaceId | null
   /** Who told this holder (immediate informant). */
   informant: Party | 'self'
   /** Who the informant said it came from. Null when omitted. */
   claimedOrigin: Party | null
   receivedPeriod: number
+}
+
+/** An act a resident saw. The content of what was examined is not known from seeing it. */
+export interface Observation {
+  action: 'examine'
+  object: ObjectId
+  place: PlaceId
+  period: number
 }
 
 export interface GameState {
@@ -124,6 +156,8 @@ export interface GameState {
   blocks: Record<ResidentId, true>
   reports: Record<ReportId, Report>
   holdings: Record<ResidentId, Held[]>
+  /** Acts each resident saw directly. */
+  observations: Record<ResidentId, Observation[]>
   /** `speaker>listener|topic` keys already used. */
   transmitted: Record<string, true>
   penalised: Record<string, true>
@@ -187,7 +221,8 @@ export type EventBody =
   | { type: 'Traveled'; place: PlaceId }
   | { type: 'ActionSpent'; cost: number; reason: 'action' | 'end-early' }
   | { type: 'QuestionAnswered'; target: ResidentId; topic: TopicId; answerKey: string }
-  | { type: 'ReportSeeded'; holder: ResidentId; report: Report }
+  | { type: 'ReportSeeded'; holder: ResidentId; report: Report; mode?: KnowledgeMode }
+  | { type: 'ActionObserved'; resident: ResidentId; action: 'examine'; object: ObjectId; place: PlaceId; period: number }
   | { type: 'EvidenceAcquired'; evidence: EvidenceId; object: ObjectId }
   | { type: 'FactProven'; resident: ResidentId; fact: FactId; evidence: EvidenceId }
   | { type: 'TrustChanged'; resident: ResidentId; delta: number; value: number; reason: 'proven-fact' | 'lie-disproved' }
