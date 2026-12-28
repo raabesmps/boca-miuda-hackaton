@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
@@ -63,6 +64,47 @@ test('no automated findings on the save warnings', async ({ page }) => {
   await scan(page, 'unreadable save')
   await press(page, 'Português')
   await scan(page, 'unreadable save, pt-BR')
+})
+
+const V1 = (JSON.parse(readFileSync(new URL('../fixtures/golden-v1/route-a-corrected.json', import.meta.url), 'utf8')) as { save: string }).save
+
+test('no automated findings on the notices about an older save', async ({ page }) => {
+  // Copied to the new format.
+  await page.goto('/')
+  await page.evaluate((v) => localStorage.setItem('bocamiuda:v1:save', v), V1)
+  await page.reload()
+  await expect(page.getByText(/older save was found and copied/)).toBeVisible()
+  await scan(page, 'older save migrated')
+  await press(page, 'Português')
+  await expect(page.getByText(/foi encontrada e copiada/)).toBeVisible()
+  await scan(page, 'older save migrated, pt-BR')
+
+  // Unreadable.
+  await page.evaluate(() => {
+    localStorage.clear()
+    localStorage.setItem('bocamiuda:v1:save', '{broken')
+  })
+  await page.reload()
+  await expect(page.getByText(/not be read|não pôde ser lida/)).toBeVisible()
+  await scan(page, 'older save unreadable, pt-BR')
+  await press(page, 'English')
+  await scan(page, 'older save unreadable')
+})
+
+test('no automated findings when the older save cannot be stored in the new format', async ({ page }) => {
+  await page.addInitScript((v) => {
+    localStorage.setItem('bocamiuda:v1:save', v)
+    const original = Storage.prototype.setItem
+    Storage.prototype.setItem = function (k: string, value: string) {
+      if (k === 'bocamiuda:v2:save') throw new Error('quota')
+      return original.call(this, k, value)
+    }
+  }, V1)
+  await page.goto('/')
+  await expect(page.getByText(/could not be stored|playing it in memory/)).toBeVisible()
+  await scan(page, 'older save, storage failed')
+  await press(page, 'Português')
+  await scan(page, 'older save, storage failed, pt-BR')
 })
 
 test('no automated findings when storage fails', async ({ page }) => {

@@ -162,6 +162,85 @@ describe('migrating a version 1 save', () => {
     expect(store.get(SAVE_KEY)).toBe('{broken')
   })
 
+  it('two tabs: a version 2 save that appears during the migration is adopted, never overwritten', () => {
+    class Racing extends MemoryStore {
+      onLegacyRead: (() => void) | null = null
+      override get(key: string): string | null {
+        const v = super.get(key)
+        if (key === LEGACY_SAVE_KEY && this.onLegacyRead) {
+          const run = this.onLegacyRead
+          this.onLegacyRead = null
+          run() // the other tab migrates and plays on right after we read version 1
+        }
+        return v
+      }
+    }
+    const store = new Racing()
+    store.set(LEGACY_SAVE_KEY, golden[0]?.g.save ?? '')
+    const g = golden[1]?.g
+    const other = JSON.stringify({ ...JSON.parse(g?.save ?? '{}'), version: 2 })
+    store.onLegacyRead = () => store.set(SAVE_KEY, other)
+    const session = new SaveSession(store)
+    const out = session.load(make)
+    expect(out.kind).toBe('ok')
+    expect(session.legacy).toBe('none')
+    expect(store.get(SAVE_KEY)).toBe(other)
+    if (out.kind === 'ok') expect(JSON.stringify(out.batches)).toBe(JSON.stringify(g?.batches))
+  })
+
+  it('two tabs: both migrate the same bytes, then the one that falls behind stops writing', () => {
+    const store = new MemoryStore()
+    store.set(LEGACY_SAVE_KEY, golden[0]?.g.save ?? '')
+    const a = new SaveSession(store)
+    const b = new SaveSession(store)
+    a.load(make)
+    b.load(make) // finds version 2 already there
+    expect(b.legacy).toBe('none')
+    const batches = golden[0]?.g.batches ?? []
+    expect(a.write('rehearsal-1', { omitsOrigin: [] }, batches.slice(0, 3))).toBe('saved')
+    expect(a.write('rehearsal-1', { omitsOrigin: [] }, batches.slice(0, 4))).toBe('saved')
+    const mine = store.get(SAVE_KEY)
+    expect(b.write('rehearsal-1', { omitsOrigin: [] }, batches.slice(0, 2))).toBe('conflict')
+    expect(store.get(SAVE_KEY)).toBe(mine)
+  })
+
+  it('the handled marker: a failed write after migrating costs nothing', () => {
+    const store = new FlakyStore()
+    store.set(LEGACY_SAVE_KEY, golden[0]?.g.save ?? '')
+    store.failOn = LEGACY_HANDLED_KEY
+    const s = new SaveSession(store)
+    expect(s.load(make).kind).toBe('ok')
+    expect(s.legacy).toBe('migrated')
+    expect(new SaveSession(store).load(make).kind).toBe('ok') // finds version 2
+  })
+
+  it('the handled marker: a restart that cannot record it erases nothing', () => {
+    const store = new FlakyStore()
+    store.set(LEGACY_SAVE_KEY, golden[0]?.g.save ?? '')
+    const s = new SaveSession(store)
+    s.load(make)
+    const v2 = store.get(SAVE_KEY)
+    store.remove(LEGACY_HANDLED_KEY)
+    store.failOn = LEGACY_HANDLED_KEY
+    expect(s.restart()).toBe(false)
+    expect(store.get(SAVE_KEY)).toBe(v2)
+    expect(store.get(`${QUARANTINE_PREFIX}1`)).toBeNull()
+  })
+
+  it('the handled marker: restarting from memory-only play still keeps version 1 from returning', () => {
+    const store = new FlakyStore()
+    store.set(LEGACY_SAVE_KEY, golden[0]?.g.save ?? '')
+    store.failOn = SAVE_KEY
+    const s = new SaveSession(store)
+    s.load(make)
+    expect(s.legacy).toBe('unsaved')
+    store.failOn = null
+    expect(s.restart()).toBe(true)
+    const reload = new SaveSession(store)
+    expect(reload.load(make)).toEqual({ kind: 'empty' })
+    expect(store.get(LEGACY_SAVE_KEY)).toBe(golden[0]?.g.save)
+  })
+
   it('never writes to the version 1 key, whatever happens', () => {
     const writes: string[] = []
     const store: KeyValue = new MemoryStore()
@@ -172,5 +251,44 @@ describe('migrating a version 1 save', () => {
     session.write('rehearsal-1', { omitsOrigin: [] }, golden[0]?.g.batches ?? [])
     session.restart()
     expect(writes).not.toContain(LEGACY_SAVE_KEY)
+  })
+})
+
+describe('the golden logs hold only synthetic, neutral data', () => {
+  const neutral = [
+    /^(r|p|rp-)\d+$/, // residents, places, report ids
+    /^(t|ev|obj|fact)-[a-z0-9]+$/, // topics, evidence, objects, facts
+    /^[cx]\d+$/, // command ids
+    /^[0-9a-f]{8}$/, // checksum
+    /^rehearsal-\d+$/,
+    /^ask\.[a-z0-9]+$/,
+    /^[A-Z][A-Za-z]+$/, // event types
+    /^[a-z]+(-[a-z]+)*$/, // enum words such as 'travel', 'none', 'nothing-to-say'
+    /^[a-z]+([A-Z][a-z]+)+$/, // camelCase kinds such as 'requestHelp'
+    /^[A-Za-z0-9 .,-]*vN engine\.[A-Za-z0-9 .,-]*$/,
+    /^Recorded from the homologated v1 engine\. Never re-record from a newer engine\.$/,
+    /^98a6a3f$/,
+    /^boca-miuda$/,
+  ]
+  it('every string is a neutral id, a rule word or a checksum', () => {
+    const strings: string[] = []
+    const walk = (v: unknown): void => {
+      if (typeof v === 'string') {
+        if (v.startsWith('{')) {
+          try {
+            walk(JSON.parse(v))
+            return
+          } catch {
+            /* plain text */
+          }
+        }
+        strings.push(v)
+      } else if (Array.isArray(v)) v.forEach(walk)
+      else if (v && typeof v === 'object') Object.values(v).forEach(walk)
+    }
+    for (const { g } of golden) walk(g)
+    const odd = [...new Set(strings)].filter((s) => !neutral.some((re) => re.test(s)))
+    expect(odd).toEqual([])
+    expect(strings.length).toBeGreaterThan(1000)
   })
 })

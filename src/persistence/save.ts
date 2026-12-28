@@ -212,6 +212,9 @@ export class SaveSession {
     }
     const raw = encodeSave(makeScenario(old.variant).id, old.variant, old.batches, LEGACY_SAVE_VERSION)
     try {
+      // Another tab may have migrated, and even played on, since we looked. Never write over it.
+      const other = this.store.get(SAVE_KEY)
+      if (other !== null) return this.adopt(other, makeScenario)
       this.store.set(SAVE_KEY, raw)
       if (this.store.get(SAVE_KEY) !== raw) throw new Error('read-back mismatch')
       const back = readSave(raw, makeScenario)
@@ -237,11 +240,23 @@ export class SaveSession {
     return old
   }
 
-  private markLegacyHandled(): void {
+  /** A version 2 save appeared while we were migrating. Load it exactly as a normal start would. */
+  private adopt(raw: string, makeScenario: (variant: Variant) => Scenario): LoadOutcome {
+    const outcome = readSave(raw, makeScenario)
+    if (outcome.kind === 'ok') this.lastRaw = raw
+    else {
+      this.status = 'blocked'
+      this.heldRaw = raw
+    }
+    return outcome
+  }
+
+  private markLegacyHandled(): boolean {
     try {
       this.store.set(LEGACY_HANDLED_KEY, '1')
+      return this.store.get(LEGACY_HANDLED_KEY) === '1'
     } catch {
-      /* the next load would only try the migration again */
+      return false // after a migration the next load simply finds version 2
     }
   }
 
@@ -274,6 +289,9 @@ export class SaveSession {
   restart(): boolean {
     if (this.status === 'readonly' || this.status === 'conflict') return false
     try {
+      // Leave the old save behind first. If that cannot be recorded, a reload would bring it back,
+      // so refuse the restart and erase nothing.
+      if (this.store.get(LEGACY_SAVE_KEY) !== null && !this.markLegacyHandled()) return false
       const current = this.store.get(SAVE_KEY)
       if (current !== null) {
         let n = 1
@@ -288,8 +306,6 @@ export class SaveSession {
     }
     this.lastRaw = null
     this.heldRaw = null
-    // A fresh start must not be undone by an old version 1 save coming back on reload.
-    this.markLegacyHandled()
     this.legacy = 'none'
     if (this.status === 'blocked' || this.status === 'memory') this.status = 'saved'
     return true
