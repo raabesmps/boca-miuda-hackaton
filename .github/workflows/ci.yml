@@ -1,7 +1,8 @@
 # One workflow for every pull request, whatever its base, so a stacked PR is
-# checked too. It only reads the repository and uses no secrets. Steps that
-# need files a branch does not have yet are skipped by detection, not by
-# editing the workflow.
+# checked too. It only reads the repository and uses no secrets. The job names
+# (docs, checks, e2e (chromium), e2e (firefox)) are the required checks of
+# main, so they must stay stable and no job may be skipped. The confidential
+# guard lives in guard.yml.
 #
 # External actions are pinned to full commit SHAs. Review them before moving
 # a pin: resolve the new tag, compare it with a second lookup, and read the
@@ -34,8 +35,6 @@ jobs:
           node-version: 24
       - name: Links, referenced files and headings
         run: node scripts/check-docs.ts
-      - name: Neutral rehearsal content
-        run: node scripts/check-public.ts
       - name: Conventional title (pull request)
         if: github.event_name == 'pull_request'
         env:
@@ -51,8 +50,6 @@ jobs:
     name: checks
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    outputs:
-      e2e: ${{ steps.detect.outputs.e2e }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -67,15 +64,10 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - id: detect
-        name: Detect browser tests
-        run: |
-          if [ -f playwright.config.ts ]; then echo "e2e=true" >> "$GITHUB_OUTPUT"; else echo "e2e=false" >> "$GITHUB_OUTPUT"; fi
 
   e2e:
     name: e2e (${{ matrix.browser }})
     needs: checks
-    if: needs.checks.outputs.e2e == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:

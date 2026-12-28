@@ -1,0 +1,52 @@
+# Confidential guard. Runs the trusted script from the default branch on the
+# candidate tree, which is only read as data. Nothing from the pull request is
+# executed, installed or imported while the secret is present. This is the
+# only workflow that uses pull_request_target, and it never runs candidate code.
+#
+# The list of reserved terms is the repository secret PUBLIC_GUARD_TERMS. When
+# it is missing or empty the job fails; it never passes silently. Output has
+# file:line and a term number only.
+name: Guard
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: guard-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request_target' }}
+
+jobs:
+  guard:
+    name: guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Trusted code: the base branch for a pull request, the pushed commit on main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: trusted
+          persist-credentials: false
+      # Candidate: data only. No secret is available to this step.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: candidate
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Scan the candidate
+        env:
+          GUARD_TERMS: ${{ secrets.PUBLIC_GUARD_TERMS }}
+          GUARD_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          GUARD_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GUARD_TITLE: ${{ github.event.pull_request.title }}
+        run: node trusted/scripts/confidential-guard.ts candidate
