@@ -1,6 +1,6 @@
 # Working on Boca Miúda
 
-This is the delivery policy. The repository is in pre-production. CI, deployment and release automation are planned. This document does not activate them.
+This is the delivery policy. The repository is in pre-production. Continuous integration runs on every pull request (see below). Deployment and release automation are planned, and this document does not activate them.
 
 ## Changes
 
@@ -9,7 +9,9 @@ This is the delivery policy. The repository is in pre-production. CI, deployment
 - Describe the player impact, test evidence, changes to save compatibility, accessibility and both languages. For UI work, include a spoiler-free screenshot. Identify AI assistance and human review. Record unresolved risks and rollback steps.
 - Keep case solutions, internal briefs and private notes out of all public branches, issues, logs, test fixtures and PRs. Use fictional test data. Credit actual contributions in [CONTRIBUTORS.md](CONTRIBUTORS.md).
 
-## GitHub Actions plan
+## GitHub Actions
+
+One workflow, `.github/workflows/ci.yml`, runs on every pull request, whatever its base, and on pushes to main. Its jobs are `docs`, `checks` and, for branches that have Playwright, `e2e (chromium)` and `e2e (firefox)`. The run is read-only, uses no secrets and pins its actions to full commit SHAs. Run `npm run check:docs` and `npm run check:public` locally before opening a pull request. Branch protection and required checks are not configured yet. Deployment and release jobs do not exist. The list below is the policy the workflow is built toward.
 
 1. On pull requests and pushes to main, check documentation links and validate the commit convention on PR titles or direct commits. Until a package manifest and lockfile exist, run only checks that have real inputs.
 2. For the app, pin the runtime and install from the lockfile. Run lint, type checking, Vitest, production build and Playwright smoke tests in Chromium and Firefox. Exercise the three-period rumor loop, correction and reload. Fail on a missing required check.

@@ -1,0 +1,204 @@
+// SPDX-License-Identifier: MIT
+import { TRUST_DISPROVED_LIE, TRUST_MAX, TRUST_MIN, TRUST_PROVEN_FACT } from './constants'
+import { planClosing } from './closing'
+import { evolve } from './evolve'
+import type {
+  Command,
+  EventBody,
+  GameEvent,
+  GameState,
+  RejectCode,
+  Report,
+  ResidentId,
+  Scenario,
+} from './types'
+import { PLAYER } from './types'
+
+export type Decision = { ok: true; events: GameEvent[]; state: GameState } | { ok: false; code: RejectCode }
+
+const reject = (code: RejectCode): Decision => ({ ok: false, code })
+
+class Emitter {
+  state: GameState
+  events: GameEvent[] = []
+  constructor(
+    state: GameState,
+    private commandId: string,
+  ) {
+    this.state = state
+  }
+  emit(body: EventBody): void {
+    const ev = { ...body, seq: this.state.seq + 1, commandId: this.commandId } as GameEvent
+    this.state = evolve(this.state, ev)
+    this.events.push(ev)
+  }
+}
+
+export function placesOf(scenario: Scenario): Set<string> {
+  const set = new Set<string>([scenario.startPlace])
+  for (const day of scenario.schedule) for (const p of Object.values(day)) set.add(p)
+  for (const slots of scenario.encounters) for (const s of slots) set.add(s.place)
+  for (const o of Object.values(scenario.objects)) set.add(o.place)
+  return set
+}
+
+const isHere = (scenario: Scenario, state: GameState, resident: ResidentId): boolean =>
+  scenario.schedule[state.period]?.[resident] === state.place
+
+function close(scenario: Scenario, em: Emitter): void {
+  const period = em.state.period
+  for (const body of planClosing(scenario, em.state)) em.emit(body)
+  em.emit({ type: 'PeriodClosed', period })
+  em.emit({ type: 'PeriodOpened', period: period + 1, budget: scenario.actionsPerPeriod })
+}
+
+function spend(scenario: Scenario, em: Emitter, cost: number, reason: 'action' | 'end-early'): void {
+  em.emit({ type: 'ActionSpent', cost, reason })
+  if (em.state.budget === 0 && em.state.period < scenario.closingPeriods) close(scenario, em)
+}
+
+function proveFact(scenario: Scenario, em: Emitter, resident: ResidentId, evidence: string): void {
+  const fact = scenario.evidence[evidence]?.fact
+  if (!fact || em.state.proven[`${resident}|${fact}`]) return
+  em.emit({ type: 'FactProven', resident, fact, evidence })
+  changeTrust(em, resident, TRUST_PROVEN_FACT, 'proven-fact')
+}
+
+function changeTrust(em: Emitter, resident: ResidentId, delta: number, reason: 'proven-fact' | 'lie-disproved'): void {
+  const current = em.state.trust[resident] ?? 0
+  const value = Math.min(TRUST_MAX, Math.max(TRUST_MIN, current + delta))
+  if (value !== current) em.emit({ type: 'TrustChanged', resident, delta: value - current, value, reason })
+}
+
+export function decide(scenario: Scenario, state: GameState, cmd: Command): Decision {
+  if (cmd.context.period !== state.period) return reject('CONTEXT_CHANGED')
+  const em = new Emitter(state, cmd.commandId)
+  const trustOf = (r: ResidentId): number => state.trust[r] ?? 0
+  const needsAction = (): Decision | null => (state.budget < 1 ? reject('NO_BUDGET') : null)
+  const resident = (id: ResidentId): Decision | null =>
+    scenario.active.includes(id) ? (isHere(scenario, state, id) ? null : reject('NOT_PRESENT')) : reject('UNKNOWN_RESIDENT')
+
+  switch (cmd.kind) {
+    case 'travel': {
+      if (!placesOf(scenario).has(cmd.place)) return reject('UNKNOWN_PLACE')
+      em.emit({ type: 'Traveled', place: cmd.place })
+      break
+    }
+    case 'ask': {
+      const rule = scenario.asks.find((a) => a.target === cmd.target && a.topic === cmd.topic)
+      if (!rule) return reject('UNKNOWN_TOPIC')
+      const bad = needsAction() ?? resident(cmd.target)
+      if (bad) return bad
+      if (!rule.public && trustOf(cmd.target) <= TRUST_MIN) return reject('TRUST_TOO_LOW')
+      em.emit({ type: 'QuestionAnswered', target: cmd.target, topic: cmd.topic, answerKey: rule.answerKey })
+      const seed = rule.seed
+      const known = (state.holdings[cmd.target] ?? []).some((h) => state.reports[h.reportId]?.topic === seed?.topic)
+      if (seed && !known) {
+        const id = `rp-${state.nextReport}`
+        const report: Report = {
+          id,
+          rootId: id,
+          parentId: null,
+          topic: seed.topic,
+          kind: 'claim',
+          subject: seed.subject,
+          plantedByPlayer: false,
+          rumorId: null,
+          version: 1,
+        }
+        em.emit({ type: 'ReportSeeded', holder: cmd.target, report })
+      }
+      spend(scenario, em, 1, 'action')
+      break
+    }
+    case 'examine': {
+      const obj = scenario.objects[cmd.object]
+      if (!obj) return reject('UNKNOWN_OBJECT')
+      const bad = needsAction()
+      if (bad) return bad
+      if (obj.place !== state.place) return reject('WRONG_PLACE')
+      if (obj.unlockedByHelpFrom && !state.unlocked.includes(cmd.object)) return reject('OBJECT_LOCKED')
+      if (state.evidence.includes(obj.evidence)) return reject('ALREADY_HAVE')
+      em.emit({ type: 'EvidenceAcquired', evidence: obj.evidence, object: cmd.object })
+      spend(scenario, em, 1, 'action')
+      break
+    }
+    case 'present': {
+      const bad = needsAction() ?? resident(cmd.target)
+      if (bad) return bad
+      if (!state.evidence.includes(cmd.evidence)) return reject('MISSING_EVIDENCE')
+      if (trustOf(cmd.target) <= TRUST_MIN) return reject('TRUST_TOO_LOW')
+      proveFact(scenario, em, cmd.target, cmd.evidence)
+      // A planted lie, explicitly attributed to the player, is disproved by independent proof.
+      for (const held of state.holdings[cmd.target] ?? []) {
+        const report = state.reports[held.reportId]
+        if (!report || report.kind !== 'lie' || !report.plantedByPlayer || !report.rumorId) continue
+        if (held.claimedOrigin !== PLAYER) continue
+        if (scenario.rumors[report.rumorId]?.contradictedBy !== cmd.evidence) continue
+        if (state.penalised[`${cmd.target}|${report.rumorId}`]) continue
+        em.emit({ type: 'LiePenalised', resident: cmd.target, rumor: report.rumorId, reportId: report.id })
+        changeTrust(em, cmd.target, TRUST_DISPROVED_LIE, 'lie-disproved')
+      }
+      spend(scenario, em, 1, 'action')
+      break
+    }
+    case 'correct': {
+      const bad = needsAction() ?? resident(cmd.target)
+      if (bad) return bad
+      if (!state.evidence.includes(cmd.evidence)) return reject('MISSING_EVIDENCE')
+      const rule = scenario.blocks.find((b) => b.resident === cmd.target && b.clearedBy === cmd.evidence)
+      if (!rule || !state.blocks[cmd.target]) return reject('NOTHING_TO_CORRECT')
+      // Accepted at once. The history stays, nothing is relayed, the fact bonus is the usual one-time rule.
+      em.emit({ type: 'CorrectionAccepted', target: cmd.target, evidence: cmd.evidence })
+      em.emit({ type: 'TechnicalBlockCleared', resident: cmd.target })
+      proveFact(scenario, em, cmd.target, cmd.evidence)
+      spend(scenario, em, 1, 'action')
+      break
+    }
+    case 'requestHelp': {
+      const rule = scenario.helps.find((h) => h.resident === cmd.target)
+      if (!rule) return reject('NO_HELP_AVAILABLE')
+      const bad = needsAction() ?? resident(cmd.target)
+      if (bad) return bad
+      if (!state.evidence.includes(cmd.evidence)) return reject('MISSING_EVIDENCE')
+      if (state.unlocked.includes(rule.unlocks)) return reject('ALREADY_HAVE')
+      if (state.blocks[cmd.target]) em.emit({ type: 'HelpRefused', target: cmd.target, reason: 'technical-block' })
+      else if (trustOf(cmd.target) <= TRUST_MIN) em.emit({ type: 'HelpRefused', target: cmd.target, reason: 'trust' })
+      else em.emit({ type: 'HelpGranted', target: cmd.target, unlocks: rule.unlocks })
+      spend(scenario, em, 1, 'action')
+      break
+    }
+    case 'plantRumor': {
+      const rule = scenario.rumors[cmd.rumor]
+      if (!rule) return reject('UNKNOWN_RUMOR')
+      if (state.planted[cmd.rumor]) return reject('RUMOR_USED')
+      const bad = needsAction() ?? resident(cmd.target)
+      if (bad) return bad
+      if (trustOf(cmd.target) <= TRUST_MIN) return reject('TRUST_TOO_LOW')
+      const id = `rp-${state.nextReport}`
+      const report: Report = {
+        id,
+        rootId: id,
+        parentId: null,
+        topic: rule.topic,
+        kind: 'lie',
+        subject: rule.subject,
+        plantedByPlayer: true,
+        rumorId: cmd.rumor,
+        version: 1,
+      }
+      em.emit({ type: 'RumorPlanted', target: cmd.target, rumor: cmd.rumor, report })
+      spend(scenario, em, 1, 'action')
+      break
+    }
+    case 'endPeriod': {
+      if (state.period >= scenario.closingPeriods) return reject('NO_CLOSING')
+      const q = cmd.confirmation
+      if (q.atSeq !== state.seq || q.period !== state.period || q.cost !== state.budget) return reject('STALE_CONFIRMATION')
+      if (state.budget < 1) return reject('NO_BUDGET')
+      spend(scenario, em, state.budget, 'end-early')
+      break
+    }
+  }
+  return { ok: true, events: em.events, state: em.state }
+}

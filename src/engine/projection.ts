@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: MIT
+import { TRUST_MIN } from './constants'
+import type { Batch, EvidenceId, FactId, GameEvent, GameState, PlaceId, ResidentId, Scenario, TopicId } from './types'
+
+/**
+ * Public entries describe what the player did or witnessed. They carry no
+ * report ids, roots, chains, private participants or global sequence.
+ */
+export type PublicEntry =
+  | { kind: 'travel'; place: PlaceId }
+  | { kind: 'answer'; target: ResidentId; topic: TopicId; answerKey: string }
+  | { kind: 'evidence'; evidence: EvidenceId }
+  | { kind: 'proven'; target: ResidentId; fact: FactId }
+  | { kind: 'planted'; target: ResidentId }
+  | { kind: 'helpGranted'; target: ResidentId }
+  | { kind: 'helpRefused'; target: ResidentId; reason: 'attributed-accusation' | 'trust' }
+  | { kind: 'correctionAccepted'; target: ResidentId }
+  | { kind: 'encounterMarked'; period: number; place: PlaceId }
+  | { kind: 'periodOpened'; period: number }
+
+export interface PublicView {
+  period: number
+  budget: number
+  place: PlaceId
+  /** Residents scheduled at the player's current place. */
+  here: ResidentId[]
+  /** Public schedule for the current period. */
+  schedule: Record<ResidentId, PlaceId>
+  evidence: EvidenceId[]
+  /** What the player heard directly, with the speaker. A claim, not a proven fact. */
+  heard: { source: ResidentId; topic: TopicId; answerKey: string }[]
+  /** Facts the player has verified from evidence in hand. */
+  verified: FactId[]
+  log: PublicEntry[]
+  canEndPeriod: boolean
+  endPeriodCost: number
+}
+
+function toPublic(ev: GameEvent): PublicEntry | null {
+  switch (ev.type) {
+    case 'Traveled':
+      return { kind: 'travel', place: ev.place }
+    case 'QuestionAnswered':
+      return { kind: 'answer', target: ev.target, topic: ev.topic, answerKey: ev.answerKey }
+    case 'EvidenceAcquired':
+      return { kind: 'evidence', evidence: ev.evidence }
+    case 'FactProven':
+      return { kind: 'proven', target: ev.resident, fact: ev.fact }
+    case 'RumorPlanted':
+      return { kind: 'planted', target: ev.target }
+    case 'HelpGranted':
+      return { kind: 'helpGranted', target: ev.target }
+    case 'HelpRefused':
+      return { kind: 'helpRefused', target: ev.target, reason: ev.reason === 'trust' ? 'trust' : 'attributed-accusation' }
+    case 'CorrectionAccepted':
+      return { kind: 'correctionAccepted', target: ev.target }
+    case 'ReportTransmitted':
+      return { kind: 'encounterMarked', period: ev.period, place: ev.place }
+    case 'PeriodOpened':
+      return { kind: 'periodOpened', period: ev.period }
+    default:
+      return null
+  }
+}
+
+export function publicView(scenario: Scenario, state: GameState, batches: readonly Batch[]): PublicView {
+  const schedule = { ...(scenario.schedule[state.period] ?? {}) }
+  const log: PublicEntry[] = []
+  const heard: PublicView['heard'] = []
+  for (const batch of batches)
+    for (const ev of batch.events) {
+      const entry = toPublic(ev)
+      if (entry) log.push(entry)
+      if (ev.type === 'QuestionAnswered') heard.push({ source: ev.target, topic: ev.topic, answerKey: ev.answerKey })
+    }
+  const closes = state.period < scenario.closingPeriods
+  return {
+    period: state.period,
+    budget: state.budget,
+    place: state.place,
+    here: scenario.active.filter((r) => schedule[r] === state.place),
+    schedule,
+    evidence: [...state.evidence],
+    heard,
+    verified: [...new Set(Object.keys(state.proven).map((k) => k.split('|')[1] as string))],
+    log,
+    canEndPeriod: closes && state.budget > 0,
+    endPeriodCost: state.budget,
+  }
+}
+
+/** Internal view for tests and debugging only. Never hand this to the UI. */
+export function internalView(state: GameState) {
+  return {
+    trust: { ...state.trust },
+    blocks: Object.keys(state.blocks),
+    reports: structuredClone(state.reports),
+    holdings: structuredClone(state.holdings),
+    lowTrust: Object.entries(state.trust)
+      .filter(([, v]) => v <= TRUST_MIN)
+      .map(([k]) => k),
+  }
+}
