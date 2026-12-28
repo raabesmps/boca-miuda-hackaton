@@ -1,42 +1,57 @@
-# Confidential guard. Runs the trusted script from the default branch on the
-# candidate tree, which is only read as data. Nothing from the pull request is
-# executed, installed or imported while the secret is present. This is the
-# only workflow that uses pull_request_target, and it never runs candidate code.
+# Confidential guard, run after CI with the workflow_run trigger.
 #
-# The list of reserved terms is the repository secret PUBLIC_GUARD_TERMS. When
-# it is missing or empty the job fails; it never passes silently. Output has
-# file:line and a term number only.
+# Trust model:
+# - This file runs from the default branch, so a pull request cannot change it.
+# - The guard script comes from the default branch checkout ("trusted").
+# - The pull request tree is checked out into "candidate" and only read as
+#   data. Nothing from it is executed, installed, imported or cached.
+# - The result is posted as the commit status "guard" on the exact SHA that CI
+#   ran on. If the job dies, the status stays pending and the merge stays
+#   blocked. A missing secret, or any error, posts a failure.
+# - The secret list is available only to the scan step. Output has file:line
+#   and a term number, never the term.
 name: Guard
 
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened, edited]
-  push:
-    branches: [main]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
-  group: guard-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request_target' }}
+  group: guard-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: true
 
 jobs:
   guard:
     name: guard
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      statuses: write
+      pull-requests: read
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      GH_TOKEN: ${{ github.token }}
     steps:
-      # Trusted code: the base branch for a pull request, the pushed commit on main.
+      - name: Mark pending
+        run: |
+          gh api "repos/${{ github.repository }}/statuses/$SHA" -f state=pending -f context=guard \
+            -f description="guard is running" -f target_url="$RUN_URL"
+      # Trusted code: the default branch.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.repository.default_branch }}
           path: trusted
           persist-credentials: false
       # Candidate: data only. No secret is available to this step.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          repository: ${{ github.event.workflow_run.head_repository.full_name }}
+          ref: ${{ github.event.workflow_run.head_sha }}
           path: candidate
           fetch-depth: 0
           persist-credentials: false
@@ -44,9 +59,24 @@ jobs:
         with:
           node-version: 24
       - name: Scan the candidate
+        id: scan
         env:
           GUARD_TERMS: ${{ secrets.PUBLIC_GUARD_TERMS }}
-          GUARD_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          GUARD_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          GUARD_TITLE: ${{ github.event.pull_request.title }}
-        run: node trusted/scripts/confidential-guard.ts candidate
+          GUARD_BASE_SHA: ${{ github.event.workflow_run.pull_requests[0].base.sha }}
+          GUARD_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+        run: |
+          if [ -n "$PR_NUMBER" ]; then
+            GUARD_TITLE="$(gh api "repos/${{ github.repository }}/pulls/$PR_NUMBER" --jq .title)"
+            export GUARD_TITLE
+          fi
+          node trusted/scripts/confidential-guard.ts candidate
+      - name: Report the result on the exact commit
+        if: always()
+        env:
+          OUTCOME: ${{ steps.scan.outcome }}
+        run: |
+          if [ "$OUTCOME" = "success" ]; then STATE=success; DESC="no reserved terms found"
+          else STATE=failure; DESC="guard failed or could not run"; fi
+          gh api "repos/${{ github.repository }}/statuses/$SHA" -f state="$STATE" -f context=guard \
+            -f description="$DESC" -f target_url="$RUN_URL"
