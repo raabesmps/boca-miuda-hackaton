@@ -1,14 +1,13 @@
+import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { anchorsOf, checkDocs, checkTitle, findLinks, slugify } from '../../scripts/check-docs.ts'
-import { checkPublic, scanText } from '../../scripts/check-public.ts'
+import { buildMatchers, parseTerms, run, scanText, scanTree } from '../../scripts/confidential-guard.ts'
 
-// Built from parts so this file does not trip the guard it tests.
-const NAME_A = ['Zu', 'leide'].join('')
-const NAME_B = ['Ama', 'ro'].join('')
-const NAME_C = ['Lour', 'des'].join('')
+// Synthetic terms only. The real list never appears in the repository.
+const TERMS = 'zorblax\nquuxmore'
 
 const dirs: string[] = []
 function tree(files: Record<string, string>): string {
@@ -77,15 +76,55 @@ describe('checking a documentation tree', () => {
   })
 })
 
-describe('neutral content guard', () => {
-  it('flags a character name in code or tests', () => {
-    expect(scanText('src/x.ts', `const a = 'ok'\nconst ${NAME_B.toLowerCase()} = 1`)).toEqual(['src/x.ts:2: names a character'])
+describe('confidential guard', () => {
+  const matchers = buildMatchers(parseTerms(TERMS))
+
+  it('parses a list, ignoring blanks and comments', () => {
+    expect(parseTerms('a\n\n# note\r\n b \n')).toEqual(['a', 'b'])
+    expect(parseTerms(undefined)).toEqual([])
   })
 
-  it('leaves the documentation roots alone and scans code, tests and automation', () => {
-    const root = tree({ 'README.md': NAME_C, 'src/a.ts': 'neutral', 'tests/b.spec.ts': 'neutral', '.github/workflows/ci.yml': 'name: CI' })
-    expect(checkPublic(root)).toEqual([])
-    const bad = tree({ 'tests/b.spec.ts': `it('${NAME_A} passes it on')` })
-    expect(checkPublic(bad)).toEqual(['tests/b.spec.ts:1: names a character'])
+  it('reports position and term number, never the text', () => {
+    const hits = scanText('src/x.ts', "ok\nconst a = 'Zorblax'", matchers)
+    expect(hits).toEqual(['src/x.ts:2 (term #1)'])
+    expect(hits.join()).not.toMatch(/zorblax/i)
+  })
+
+  it('matches whole words only and treats terms as literals', () => {
+    expect(scanText('f', 'zorblaxes', matchers)).toEqual([])
+    expect(scanText('f', 'x', buildMatchers(['a.c']))).toEqual([])
+    expect(scanText('f', 'abc', buildMatchers(['a.c']))).toEqual([])
+    expect(scanText('f', 'a.c', buildMatchers(['a.c']))).toEqual(['f:1 (term #1)'])
+  })
+
+  it('scans code, tests and automation, and leaves the public documents alone', () => {
+    const ok = tree({ 'src/a.ts': 'neutral', 'tests/b.spec.ts': 'neutral', '.github/workflows/ci.yml': 'name: CI', 'README.md': 'zorblax' })
+    expect(scanTree(ok, matchers)).toEqual([])
+    const bad = tree({ 'tests/b.spec.ts': "it('quuxmore passes it on')", 'scripts/g.ts': 'zorblax' })
+    expect(scanTree(bad, matchers).sort()).toEqual(['scripts/g.ts:1 (term #1)', 'tests/b.spec.ts:1 (term #2)'])
+  })
+
+  it('fails, loudly, when there is no list; never succeeds silently', () => {
+    const root = tree({ 'src/a.ts': 'neutral' })
+    expect(run({}, root)).toBe(2)
+    expect(run({ GUARD_TERMS: '\n  \n' }, root)).toBe(2)
+    expect(run({ GUARD_TERMS_FILE: join(root, 'missing.txt') }, root)).toBe(2)
+  })
+
+  it('checks the tree, the commit messages and the title in a repository', () => {
+    const git = (root: string, ...args: string[]) =>
+      execFileSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', ...args], { stdio: 'ignore' })
+    const make = (message: string) => {
+      const root = tree({ 'src/a.ts': 'neutral' })
+      git(root, 'init', '-q')
+      git(root, 'add', '.')
+      git(root, 'commit', '-q', '-m', message)
+      return root
+    }
+    const env = { GUARD_TERMS: TERMS }
+    expect(run(env, make('feat: neutral'))).toBe(0)
+    expect(run(env, make('feat: mentions zorblax'))).toBe(1)
+    expect(run({ ...env, GUARD_TITLE: 'fix: quuxmore' }, make('feat: neutral'))).toBe(1)
+    expect(run({ GUARD_TERMS_FILE: join(make('feat: neutral'), 'x') }, make('feat: neutral'))).toBe(2)
   })
 })

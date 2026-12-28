@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "vite",
     "check:docs": "node scripts/check-docs.ts",
-    "check:public": "node scripts/check-public.ts",
+    "check:guard": "node scripts/confidential-guard.ts",
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "vue-tsc --noEmit",
