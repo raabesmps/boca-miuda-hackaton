@@ -14,7 +14,7 @@ async function scan(page: Page, where: string) {
 }
 
 const press = (page: Page, name: string | RegExp) => page.getByRole('button', { name }).click()
-const SAVE = 'bocamiuda:v1:save'
+const SAVE = 'bocamiuda:v2:save'
 
 for (const lang of ['English', 'Português'] as const) {
   test(`no automated findings on the start screen, ${lang}`, async ({ page }) => {

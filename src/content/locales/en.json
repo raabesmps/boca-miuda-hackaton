@@ -134,6 +134,11 @@
     "memory": "Local storage failed or is full. You are playing in memory and progress will be lost on close.",
     "conflict": "Another tab changed the save. This game stopped saving so it does not overwrite it.",
     "readonly": "Another tab is the writer. This one does not save.",
+    "legacy": {
+      "migrated": "An older save was found and copied to the new format. The original was kept untouched.",
+      "unsaved": "An older save was found, but the new format could not be stored. You are playing it in memory and the original was kept untouched.",
+      "unreadable": "An older save was found but could not be read. It was left untouched and a new game started."
+    },
     "limits": "Limits: with two tabs open, protection is partial (browser storage has no atomic write). Use one tab per game. A checksum detects accidental damage, not deliberate edits."
   }
 }

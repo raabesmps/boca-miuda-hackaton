@@ -7,7 +7,7 @@ import { useGame } from './useGame'
 
 const { t, locale } = useI18n()
 const game = useGame()
-const { view, status, message, pendingEnd, demoOmitted } = game
+const { view, status, legacy, message, pendingEnd, demoOmitted } = game
 
 const chosen = ref<string>('')
 const evidenceId = computed({
@@ -101,6 +101,7 @@ async function act(event: MouseEvent, body: CommandBody): Promise<void> {
       <div class="muted">{{ t('save.limits') }}</div>
     </div>
     <p v-else class="muted" role="status">{{ t('save.saved') }}</p>
+    <p v-if="legacy !== 'none'" class="muted" role="status">{{ t(`save.legacy.${legacy}`) }}</p>
 
     <section aria-labelledby="h-status">
       <h2 id="h-status">{{ period(view.period) }}</h2>

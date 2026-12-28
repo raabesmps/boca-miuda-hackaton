@@ -5,6 +5,7 @@ import {
   MemoryStore,
   QUARANTINE_PREFIX,
   SAVE_KEY,
+  SAVE_VERSION,
   SaveSession,
   checksumOf,
   encodeSave,
@@ -56,14 +57,14 @@ describe('reading a save', () => {
     const batches = structuredClone(e.log) as typeof e.log
     batches[1]!.events[0]!.seq += 9
     const payload = JSON.stringify({ scenarioId: 'rehearsal-1', variant, batches })
-    const file = { app: 'boca-miuda', version: 1, scenarioId: 'rehearsal-1', variant, batches, checksum: checksumOf(payload) }
+    const file = { app: 'boca-miuda', version: SAVE_VERSION, scenarioId: 'rehearsal-1', variant, batches, checksum: checksumOf(payload) }
     expect(readSave(JSON.stringify(file), make)).toEqual({ kind: 'invalid', reason: 'replay' })
   })
 
   it('treats a later save version as incompatible', () => {
     const file = JSON.parse(encodeSave('rehearsal-1', variant, played().log))
-    file.version = 2
-    expect(readSave(JSON.stringify(file), make)).toEqual({ kind: 'incompatible', version: 2 })
+    file.version = SAVE_VERSION + 1
+    expect(readSave(JSON.stringify(file), make)).toEqual({ kind: 'incompatible', version: SAVE_VERSION + 1 })
   })
 })
 
@@ -87,7 +88,7 @@ describe('the save session', () => {
 
   it('never overwrites a save from a later version', () => {
     const store = new MemoryStore()
-    const later = JSON.stringify({ ...JSON.parse(rawOf()), version: 2 })
+    const later = JSON.stringify({ ...JSON.parse(rawOf()), version: SAVE_VERSION + 1 })
     store.set(SAVE_KEY, later)
     const s = new SaveSession(store)
     expect(s.load(make).kind).toBe('incompatible')

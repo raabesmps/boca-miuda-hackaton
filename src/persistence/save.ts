@@ -9,9 +9,17 @@
 import { ReplayError, replay } from '../engine/evolve'
 import type { Batch, Scenario } from '../engine/types'
 
-export const SAVE_VERSION = 1
-export const SAVE_KEY = 'bocamiuda:v1:save'
-export const QUARANTINE_PREFIX = 'bocamiuda:v1:quarantine:'
+// Version 2 adds how each resident came to know something. It lives under its
+// own key: the version 1 save is never written, moved or deleted by this code.
+// A version 1 log is replayed under the current engine (events are decisions
+// already recorded, so nothing is decided again) and copied into version 2.
+export const SAVE_VERSION = 2
+export const SAVE_KEY = 'bocamiuda:v2:save'
+export const QUARANTINE_PREFIX = 'bocamiuda:v2:quarantine:'
+export const LEGACY_SAVE_VERSION = 1
+export const LEGACY_SAVE_KEY = 'bocamiuda:v1:save'
+/** Set once the version 1 save has been migrated or deliberately left behind by a restart. */
+export const LEGACY_HANDLED_KEY = 'bocamiuda:v2:legacy-handled'
 
 export interface KeyValue {
   get(key: string): string | null
@@ -44,6 +52,8 @@ interface SaveFile {
   variant: Variant
   batches: Batch[]
   checksum: string
+  /** Present only on a save made by migrating a version 1 save. */
+  migratedFrom?: typeof LEGACY_SAVE_VERSION
 }
 
 /** FNV-1a, 32 bit. Detects accidental damage only. */
@@ -59,7 +69,12 @@ export function checksumOf(text: string): string {
 const payload = (scenarioId: string, variant: Variant, batches: Batch[]): string =>
   JSON.stringify({ scenarioId, variant, batches })
 
-export function encodeSave(scenarioId: string, variant: Variant, batches: readonly Batch[]): string {
+export function encodeSave(
+  scenarioId: string,
+  variant: Variant,
+  batches: readonly Batch[],
+  migratedFrom?: typeof LEGACY_SAVE_VERSION,
+): string {
   const list = structuredClone([...batches])
   const file: SaveFile = {
     app: 'boca-miuda',
@@ -68,6 +83,7 @@ export function encodeSave(scenarioId: string, variant: Variant, batches: readon
     variant,
     batches: list,
     checksum: checksumOf(payload(scenarioId, variant, list)),
+    ...(migratedFrom ? { migratedFrom } : {}),
   }
   return JSON.stringify(file)
 }
@@ -100,7 +116,11 @@ function wellFormed(file: Record<string, unknown>): boolean {
 }
 
 /** Validates version, structure, checksum and a strict replay. Never mutates storage. */
-export function readSave(raw: string | null, makeScenario: (variant: Variant) => Scenario): LoadOutcome {
+export function readSave(
+  raw: string | null,
+  makeScenario: (variant: Variant) => Scenario,
+  expectedVersion: number = SAVE_VERSION,
+): LoadOutcome {
   if (raw === null) return { kind: 'empty' }
   let file: unknown
   try {
@@ -110,7 +130,7 @@ export function readSave(raw: string | null, makeScenario: (variant: Variant) =>
   }
   if (!isRecord(file) || file['app'] !== 'boca-miuda') return { kind: 'invalid', reason: 'structure' }
   const version = typeof file['version'] === 'number' ? file['version'] : null
-  if (version !== SAVE_VERSION) return { kind: 'incompatible', version }
+  if (version !== expectedVersion) return { kind: 'incompatible', version }
   if (!wellFormed(file)) return { kind: 'invalid', reason: 'structure' }
   const variant = file['variant'] as Variant
   const batches = file['batches'] as Batch[]
@@ -139,8 +159,15 @@ export type SaveStatus =
  * That check is best effort: storage has no atomic compare-and-set, so two
  * tabs can still race in the gap between the read and the write.
  */
+export type LegacyOutcome =
+  | 'none' // no version 1 save, or it was already handled
+  | 'migrated' // copied into version 2 and verified; the original is untouched
+  | 'unsaved' // read fine, but version 2 could not be written; playing in memory, original untouched
+  | 'unreadable' // present but not readable by this build; left untouched, a new game starts
+
 export class SaveSession {
   status: SaveStatus = 'saved'
+  legacy: LegacyOutcome = 'none'
   private lastRaw: string | null = null
   private heldRaw: string | null = null
 
@@ -154,6 +181,7 @@ export class SaveSession {
       this.status = 'memory'
       return { kind: 'empty' }
     }
+    if (raw === null) return this.migrateLegacy(makeScenario)
     const outcome = readSave(raw, makeScenario)
     if (outcome.kind === 'ok') this.lastRaw = raw
     if (outcome.kind === 'invalid' || outcome.kind === 'incompatible') {
@@ -161,6 +189,60 @@ export class SaveSession {
       this.heldRaw = raw
     }
     return outcome
+  }
+
+  /**
+   * There is no version 2 save. If a version 1 save exists and has not been handled,
+   * replay it under the current engine and copy it. The original is only ever read.
+   * The new save counts as usable only after it reads back and rebuilds the same state.
+   */
+  private migrateLegacy(makeScenario: (variant: Variant) => Scenario): LoadOutcome {
+    let legacyRaw: string | null
+    try {
+      if (this.store.get(LEGACY_HANDLED_KEY) !== null) return { kind: 'empty' }
+      legacyRaw = this.store.get(LEGACY_SAVE_KEY)
+    } catch {
+      return { kind: 'empty' }
+    }
+    if (legacyRaw === null) return { kind: 'empty' }
+    const old = readSave(legacyRaw, makeScenario, LEGACY_SAVE_VERSION)
+    if (old.kind !== 'ok') {
+      this.legacy = 'unreadable'
+      return { kind: 'empty' }
+    }
+    const raw = encodeSave(makeScenario(old.variant).id, old.variant, old.batches, LEGACY_SAVE_VERSION)
+    try {
+      this.store.set(SAVE_KEY, raw)
+      if (this.store.get(SAVE_KEY) !== raw) throw new Error('read-back mismatch')
+      const back = readSave(raw, makeScenario)
+      const same =
+        back.kind === 'ok' &&
+        JSON.stringify(replay(makeScenario(back.variant), back.batches)) ===
+          JSON.stringify(replay(makeScenario(old.variant), old.batches))
+      if (!same) throw new Error('migrated save does not rebuild the same state')
+    } catch {
+      // Remove only what this attempt wrote, and keep playing in memory. Version 1 stays as it was.
+      try {
+        if (this.store.get(SAVE_KEY) === raw) this.store.remove(SAVE_KEY)
+      } catch {
+        /* nothing more to do */
+      }
+      this.legacy = 'unsaved'
+      this.status = 'memory'
+      return old
+    }
+    this.lastRaw = raw
+    this.legacy = 'migrated'
+    this.markLegacyHandled()
+    return old
+  }
+
+  private markLegacyHandled(): void {
+    try {
+      this.store.set(LEGACY_HANDLED_KEY, '1')
+    } catch {
+      /* the next load would only try the migration again */
+    }
   }
 
   setReadonly(): void {
@@ -206,6 +288,9 @@ export class SaveSession {
     }
     this.lastRaw = null
     this.heldRaw = null
+    // A fresh start must not be undone by an old version 1 save coming back on reload.
+    this.markLegacyHandled()
+    this.legacy = 'none'
     if (this.status === 'blocked' || this.status === 'memory') this.status = 'saved'
     return true
   }

@@ -134,6 +134,11 @@
     "memory": "O armazenamento local falhou ou está cheio. Você joga em memória e o progresso será perdido ao fechar.",
     "conflict": "Outra aba alterou a gravação. Este jogo parou de gravar para não sobrescrever.",
     "readonly": "Outra aba é a gravadora. Esta não grava.",
+    "legacy": {
+      "migrated": "Uma gravação antiga foi encontrada e copiada para o novo formato. A original foi mantida intacta.",
+      "unsaved": "Uma gravação antiga foi encontrada, mas o novo formato não pôde ser armazenado. Você a joga em memória e a original foi mantida intacta.",
+      "unreadable": "Uma gravação antiga foi encontrada, mas não pôde ser lida. Ela foi deixada intacta e um novo jogo começou."
+    },
     "limits": "Limites: com duas abas abertas, a proteção é parcial (o armazenamento do navegador não tem gravação atômica). Use uma aba por partida. Uma soma de verificação detecta dano acidental, não alteração intencional."
   }
 }

@@ -10,7 +10,7 @@ import {
   type RejectCode,
 } from '../engine'
 import { acquireWriterLock, chooseStore } from '../persistence/browser'
-import { SaveSession, type SaveStatus, type Variant } from '../persistence/save'
+import { SaveSession, type LegacyOutcome, type SaveStatus, type Variant } from '../persistence/save'
 
 const makeScenario = (v: Variant) => createRehearsal({ omitsOrigin: v.omitsOrigin })
 
@@ -28,6 +28,8 @@ export function useGame() {
   const message = ref<RejectCode | 'restartFailed' | null>(null)
   const pendingEnd = ref<EndPeriodQuote | null>(null)
   const demoOmitted = ref(variant.omitsOrigin.length > 0)
+  // What happened to an older save: migrated, kept aside, or not readable. Shown once at the top.
+  const legacy = ref<LegacyOutcome>(session.legacy)
 
   void acquireWriterLock(() => refresh()).then((ok) => {
     if (!ok) {
@@ -82,6 +84,7 @@ export function useGame() {
       refresh()
       return false
     }
+    legacy.value = 'none'
     variant = { omitsOrigin: omitted ? ['r2'] : [] }
     demoOmitted.value = omitted
     engine = createEngine(makeScenario(variant))
@@ -91,5 +94,5 @@ export function useGame() {
     return true
   }
 
-  return { view, status, message, pendingEnd, demoOmitted, persistent, send, askEnd, confirmEnd, cancelEnd, restart }
+  return { view, status, legacy, message, pendingEnd, demoOmitted, persistent, send, askEnd, confirmEnd, cancelEnd, restart }
 }
