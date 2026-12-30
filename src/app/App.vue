@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { CommandBody, PublicEntry } from '../engine'
 import { LOCALES, setLocale, type Locale } from './i18n'
 import { useGame } from './useGame'
+
+// Development and technical builds only (D191). In the normal build this is `null` and the module is gone.
+const InspectorPanel = __INSPECTOR__ ? defineAsyncComponent(() => import('../inspector/InspectorPanel.vue')) : null
 
 const { t, locale } = useI18n()
 const game = useGame()
@@ -221,4 +224,5 @@ async function act(event: MouseEvent, body: CommandBody): Promise<void> {
       </div>
     </section>
   </main>
+  <component :is="InspectorPanel" v-if="InspectorPanel" />
 </template>

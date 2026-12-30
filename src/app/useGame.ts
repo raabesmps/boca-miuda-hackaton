@@ -23,6 +23,9 @@ export function useGame() {
   let variant: Variant = loaded.kind === 'ok' ? loaded.variant : { omitsOrigin: [] }
   let engine: Engine = createEngine(makeScenario(variant), loaded.kind === 'ok' ? loaded.batches : [])
 
+  // Development and technical builds only: removed from the normal bundle (D191).
+  const inspector = __INSPECTOR__ ? import('../inspector/hook').then((h) => (h.attach(() => engine), h)) : null
+
   const view = shallowRef<PublicView>(publicView(engine.scenario, engine.state, engine.log))
   const status = ref<SaveStatus>(session.status)
   const message = ref<RejectCode | 'restartFailed' | null>(null)
@@ -41,6 +44,7 @@ export function useGame() {
   function refresh(): void {
     view.value = publicView(engine.scenario, engine.state, engine.log)
     status.value = session.status
+    if (__INSPECTOR__) void inspector?.then((h) => h.notify())
   }
 
   function send(body: CommandBody): boolean {
