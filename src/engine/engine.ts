@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { decide } from './decide'
 import { finishBatch, initialState, replay } from './evolve'
+import { assertValidScenario } from './scenario'
 import type { Batch, Command, DispatchResult, EndPeriodQuote, GameState, Scenario } from './types'
 
 export interface Engine {
@@ -14,6 +15,7 @@ export interface Engine {
 
 /** Only the engine changes state. Pass a saved log to resume without re-deciding. */
 export function createEngine(scenario: Scenario, saved: readonly Batch[] = []): Engine {
+  assertValidScenario(scenario) // before any game starts; nothing counts versions during play
   let state = saved.length > 0 ? replay(scenario, saved) : initialState(scenario)
   const log: Batch[] = structuredClone([...saved])
 

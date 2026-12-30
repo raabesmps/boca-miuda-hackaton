@@ -35,7 +35,7 @@ export interface AskRule {
   public: boolean
   answerKey: string
   /** An honest question can be turned into a claim by the resident. */
-  seed?: { topic: TopicId; subject: ResidentId | null; /** Provenance of the seeded claim, when the scenario knows it. */ mode?: KnowledgeMode }
+  seed?: { topic: TopicId; subject: ResidentId | null; /** Which distinct assertion this is, within the topic and subject. */ claim?: string; /** Provenance of the seeded claim, when the scenario knows it. */ mode?: KnowledgeMode }
 }
 
 export interface ObjectRule {
@@ -66,8 +66,60 @@ export interface HelpRule {
 export interface RumorRule {
   topic: TopicId
   subject: ResidentId | null
+  claim?: string
   /** Evidence that disproves this invention. */
   contradictedBy: EvidenceId
+}
+
+/**
+ * A directional, categorical tie: `from` relates to `to` in some category.
+ * There is no score. A bond does nothing on its own: only a consequence that
+ * names it has an effect, and nothing is reciprocal unless declared both ways.
+ */
+export interface Bond {
+  id: string
+  from: ResidentId
+  to: ResidentId
+  category: string
+  /** The tie only applies at this place. Absent means everywhere. */
+  place?: PlaceId
+}
+
+/**
+ * The only consequences a scenario may attach to a bond. They apply when
+ * `bond.from` passes on a report whose subject is `bond.to`, at an encounter
+ * the bond covers. Anything not listed here is not a consequence.
+ * - prioritise: orders that report earlier or later among eligible ones. It never makes one eligible.
+ * - omit-origin: the speaker drops the claimed origin; internal provenance stays.
+ * - retain: the speaker deliberately holds it back until a fact has been proven to the speaker.
+ */
+export type Consequence =
+  | { bond: string; effect: 'prioritise'; direction: 'earlier' | 'later' }
+  | { bond: string; effect: 'omit-origin' }
+  | { bond: string; effect: 'retain'; id: string; releasedByFact?: FactId }
+
+/** A deterministic reading a resident draws from an act they saw. It never becomes a confirmed fact. */
+export interface Interpretation {
+  id: string
+  /** The resident must have seen this act. */
+  observed: { action: 'examine'; object: ObjectId }
+  yields: { topic: TopicId; subject: ResidentId | null; claim?: string }
+}
+
+/** What a piece of evidence demonstrates, and nothing beyond it. */
+export interface CorrectionRule {
+  id: string
+  evidence: EvidenceId
+  topic: TopicId
+  /** When set, only reports about this subject are corrected. */
+  subject?: ResidentId | null
+  /**
+   * The exact assertion the evidence refutes. A report is covered only when its claim is the same
+   * (both absent counts as the same). Sharing a topic and a subject is not enough.
+   */
+  claim?: string
+  /** The identity of the corrective variant this rule creates. Defaults to the rule id. */
+  variant?: string
 }
 
 /** An action residents who are present can see. They see the act, not its content. */
@@ -104,6 +156,11 @@ export interface Scenario {
   omitsOrigin: readonly ResidentId[]
   /** Actions that can be observed by whoever is present. Anything not listed cannot. */
   observable?: readonly ObservableRule[]
+  /** B2.2. All optional: a scenario without them behaves exactly as before. */
+  bonds?: readonly Bond[]
+  consequences?: readonly Consequence[]
+  interpretations?: readonly Interpretation[]
+  corrections?: readonly CorrectionRule[]
 }
 
 // ------------------------------------------------------------------ state
@@ -113,7 +170,13 @@ export interface Report {
   rootId: ReportId
   parentId: ReportId | null
   topic: TopicId
-  kind: 'claim' | 'lie'
+  kind: 'claim' | 'lie' | 'correction'
+  /** Which distinct assertion this is within its topic and subject. Copied unchanged when passed on. */
+  claim?: string
+  /** What the content is, apart from how it was acquired. Absent means a plain claim. */
+  nature?: 'inference'
+  /** Set on a correction: the version it opens and the reports it was made against. */
+  correction?: { ruleId: string; corrects: ReportId[] }
   subject: ResidentId | null
   /** True provenance. Never shown to the player. */
   plantedByPlayer: boolean
@@ -158,8 +221,18 @@ export interface GameState {
   holdings: Record<ResidentId, Held[]>
   /** Acts each resident saw directly. */
   observations: Record<ResidentId, Observation[]>
-  /** `speaker>listener|topic` keys already used. */
+  /** `speaker>listener|topic` keys already used. A correction uses its own key per version. */
   transmitted: Record<string, true>
+  /** `resident|reportId`: held, but no longer current for that resident. Never deleted. */
+  superseded: Record<string, true>
+  /** `resident|ruleId`: this resident already holds this correction version. */
+  corrected: Record<string, true>
+  /** Deliberate holdbacks that happened, keyed `speaker>listener|retainId|reportId`. */
+  retained: Record<string, true>
+  /** Retentions later released, keyed like `retained`. */
+  released: Record<string, true>
+  /** `resident|ruleId`: the interpretation was already drawn. */
+  interpreted: Record<string, true>
   penalised: Record<string, true>
   planted: Record<RumorId, true>
   nextReport: number
@@ -214,6 +287,7 @@ export type RejectCode =
   | 'RUMOR_USED'
   | 'UNKNOWN_RESIDENT'
   | 'NO_HELP_AVAILABLE'
+  | 'ALREADY_CORRECTED'
 
 // ----------------------------------------------------------------- events
 
@@ -227,10 +301,30 @@ export type EventBody =
   | { type: 'FactProven'; resident: ResidentId; fact: FactId; evidence: EvidenceId }
   | { type: 'TrustChanged'; resident: ResidentId; delta: number; value: number; reason: 'proven-fact' | 'lie-disproved' }
   | { type: 'LiePenalised'; resident: ResidentId; rumor: RumorId; reportId: ReportId }
-  | { type: 'RumorPlanted'; target: ResidentId; rumor: RumorId; report: Report }
+  | { type: 'RumorPlanted'; target: ResidentId; rumor: RumorId; report: Report; superseded?: ReportId[] }
   | { type: 'HelpGranted'; target: ResidentId; unlocks: ObjectId }
   | { type: 'HelpRefused'; target: ResidentId; reason: 'technical-block' | 'trust' }
   | { type: 'CorrectionAccepted'; target: ResidentId; evidence: EvidenceId }
+  | { type: 'CorrectionRecorded'; target: ResidentId; ruleId: string; report: Report; superseded: ReportId[] }
+  | { type: 'InterpretationDrawn'; resident: ResidentId; ruleId: string; report: Report }
+  | {
+      type: 'ReportRetained'
+      period: number
+      slot: number
+      speaker: ResidentId
+      listener: ResidentId
+      reportId: ReportId
+      retainId: string
+    }
+  | {
+      type: 'RetentionReleased'
+      period: number
+      slot: number
+      speaker: ResidentId
+      listener: ResidentId
+      reportId: ReportId
+      retainId: string
+    }
   | { type: 'TechnicalBlockSet'; resident: ResidentId }
   | { type: 'TechnicalBlockCleared'; resident: ResidentId }
   | {
@@ -243,6 +337,8 @@ export type EventBody =
       listener: ResidentId
       claimedOrigin: Party | null
       changeReason: 'none' | 'origin-omitted'
+      /** Reports of the listener that this one supersedes, for them only. Set when a correction is received. */
+      superseded?: ReportId[]
     }
   | { type: 'EncounterSilent'; period: number; slot: number; reason: 'inactive' | 'nothing-to-say' }
   | { type: 'PeriodClosed'; period: number }
