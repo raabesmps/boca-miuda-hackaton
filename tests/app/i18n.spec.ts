@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import en from '../../src/content/locales/en.json'
 import ptBR from '../../src/content/locales/pt-BR.json'
@@ -48,8 +49,12 @@ describe('locales', () => {
     const codes = [
       'UNKNOWN_PLACE', 'NOT_PRESENT', 'WRONG_PLACE', 'UNKNOWN_TOPIC', 'UNKNOWN_OBJECT', 'OBJECT_LOCKED', 'ALREADY_HAVE',
       'MISSING_EVIDENCE', 'TRUST_TOO_LOW', 'NO_BUDGET', 'CONTEXT_CHANGED', 'STALE_CONFIRMATION', 'NO_CLOSING',
-      'NOTHING_TO_CORRECT', 'UNKNOWN_RUMOR', 'RUMOR_USED', 'UNKNOWN_RESIDENT', 'NO_HELP_AVAILABLE',
+      'NOTHING_TO_CORRECT', 'UNKNOWN_RUMOR', 'RUMOR_USED', 'UNKNOWN_RESIDENT', 'NO_HELP_AVAILABLE', 'ALREADY_CORRECTED',
     ]
+    // Guard against a new code being added to the engine without a message.
+    const declared = [...readFileSync('src/engine/types.ts', 'utf8').match(/export type RejectCode =([\s\S]*?)\n\n/)![1]!.matchAll(/'([A-Z_]+)'/g)].map((m) => m[1]!)
+    expect([...declared].sort()).toEqual([...codes].sort())
+    expect(Object.keys(flat(ptBR))).toEqual(expect.arrayContaining(codes.map((c) => `reject.${c}`)))
     for (const c of codes) expect(Object.keys(flat(en))).toContain(`reject.${c}`)
   })
 })

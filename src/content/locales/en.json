@@ -102,6 +102,7 @@
     "STALE_CONFIRMATION": "The context changed. Check the cost and confirm again.",
     "NO_CLOSING": "This period does not close in the demo.",
     "NOTHING_TO_CORRECT": "There is nothing to correct with that.",
+    "ALREADY_CORRECTED": "That has already been corrected for this person.",
     "UNKNOWN_RUMOR": "Unknown invention.",
     "RUMOR_USED": "That invention was already used.",
     "UNKNOWN_RESIDENT": "Unknown person.",
