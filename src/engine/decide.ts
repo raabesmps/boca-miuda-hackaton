@@ -2,7 +2,7 @@
 import { TRUST_DISPROVED_LIE, TRUST_MAX, TRUST_MIN, TRUST_PROVEN_FACT } from './constants'
 import { planClosing } from './closing'
 import { evolve } from './evolve'
-import { knowledgeOf } from './knowledge'
+import { coveredBy, knowledgeOf } from './knowledge'
 import type {
   Command,
   EventBody,
@@ -127,6 +127,28 @@ export function decide(scenario: Scenario, state: GameState, cmd: Command): Deci
           if (isHere(scenario, state, who))
             em.emit({ type: 'ActionObserved', resident: who, action: 'examine', object: cmd.object, place: state.place, period: state.period })
         }
+        // A reading is drawn only from what that resident actually saw, once, and stays an inference.
+        for (const rule of scenario.interpretations ?? []) {
+          if (rule.observed.object !== cmd.object) continue
+          for (const who of scenario.active) {
+            const saw = knowledgeOf(em.state, who).observations.some((o) => o.action === rule.observed.action && o.object === rule.observed.object)
+            if (!saw || em.state.interpreted[`${who}|${rule.id}`]) continue
+            const id = `rp-${em.state.nextReport}`
+            const report: Report = {
+              id,
+              rootId: id,
+              parentId: null,
+              topic: rule.yields.topic,
+              kind: 'claim',
+              nature: 'inference',
+              subject: rule.yields.subject,
+              plantedByPlayer: false,
+              rumorId: null,
+              version: 1,
+            }
+            em.emit({ type: 'InterpretationDrawn', resident: who, ruleId: rule.id, report })
+          }
+        }
       }
       spend(scenario, em, 1, 'action')
       break
@@ -155,11 +177,34 @@ export function decide(scenario: Scenario, state: GameState, cmd: Command): Deci
       if (bad) return bad
       if (!state.evidence.includes(cmd.evidence)) return reject('MISSING_EVIDENCE')
       const rule = scenario.blocks.find((b) => b.resident === cmd.target && b.clearedBy === cmd.evidence)
-      if (!rule || !state.blocks[cmd.target]) return reject('NOTHING_TO_CORRECT')
+      const blockApplies = !!rule && !!state.blocks[cmd.target]
+      const rules = (scenario.corrections ?? []).filter((c) => c.evidence === cmd.evidence)
+      const open = rules.filter((c) => !state.corrected[`${cmd.target}|${c.id}`] && coveredBy(state, cmd.target, c).length > 0)
+      if (!blockApplies && open.length === 0)
+        return reject(rules.some((c) => state.corrected[`${cmd.target}|${c.id}`]) ? 'ALREADY_CORRECTED' : 'NOTHING_TO_CORRECT')
       // Accepted at once. The history stays, nothing is relayed, the fact bonus is the usual one-time rule.
       em.emit({ type: 'CorrectionAccepted', target: cmd.target, evidence: cmd.evidence })
-      em.emit({ type: 'TechnicalBlockCleared', resident: cmd.target })
-      proveFact(scenario, em, cmd.target, cmd.evidence)
+      if (blockApplies) em.emit({ type: 'TechnicalBlockCleared', resident: cmd.target })
+      // A correction version limited to what this evidence covers. It reaches others only through
+      // a legitimate transmission later, and never restores trust or earns a bonus by itself.
+      for (const c of open) {
+        const covered = coveredBy(em.state, cmd.target, c)
+        const id = `rp-${em.state.nextReport}`
+        const report: Report = {
+          id,
+          rootId: id,
+          parentId: null,
+          topic: c.topic,
+          kind: 'correction',
+          correction: { ruleId: c.id, corrects: covered.map((h) => h.reportId) },
+          subject: c.subject ?? null,
+          plantedByPlayer: false,
+          rumorId: null,
+          version: 1,
+        }
+        em.emit({ type: 'CorrectionRecorded', target: cmd.target, ruleId: c.id, report, superseded: covered.map((h) => h.reportId) })
+      }
+      if (blockApplies) proveFact(scenario, em, cmd.target, cmd.evidence)
       spend(scenario, em, 1, 'action')
       break
     }
