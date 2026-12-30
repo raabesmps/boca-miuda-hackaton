@@ -385,11 +385,11 @@ describe('D185-D187 correction, reopening and validity', () => {
     const s = d.engine.state
     const x1 = knowledgeOf(s, 'x1')
     const kinds = x1.beliefs.map((h) => s.reports[h.reportId]?.kind)
-    expect(kinds.filter((k) => k === 'claim')).toHaveLength(2) // the original and the one received again
+    expect(kinds.filter((k) => k === 'claim')).toHaveLength(2) // the original and the copy received again, new id
     expect(kinds.filter((k) => k === 'correction')).toHaveLength(1)
     expect(s.corrected['x1|k1']).toBe(true) // the correction was not invalidated
-    expect(x1.current.some((h) => s.reports[h.reportId]?.kind === 'correction')).toBe(true)
-    expect(x1.historical).toHaveLength(1) // only the original stays superseded
+    expect(x1.current.map((h) => s.reports[h.reportId]?.kind)).toEqual(['correction'])
+    expect(x1.historical).toHaveLength(2) // both copies are history now, none is a current claim
     expect(s.trust['x1']).toBe(0) // weakening a suspicion proves nothing and gives no bonus
   })
 
