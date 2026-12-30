@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: MIT
 // What each resident knows. Rules about a resident read it from here and
 // nowhere else, so nobody learns something they were not told or did not see.
-import type { FactId, GameState, Held, Observation, ResidentId } from './types'
+import type { CorrectionRule, FactId, GameState, Held, Observation, ResidentId } from './types'
 
 export interface Knowledge {
-  /** Reports the resident holds, with provenance. Rumours are not facts. */
+  /** Reports the resident holds, with provenance. Rumours are not facts. Nothing is ever removed. */
   beliefs: readonly Held[]
+  /** The subset still current for this resident. Individual, never global. */
+  current: readonly Held[]
+  /** Held but no longer current for this resident (corrected). Kept as memory. */
+  historical: readonly Held[]
   /** Acts the resident saw. Seeing an act is not knowing its content. */
   observations: readonly Observation[]
   /** Facts the player proved to THIS resident. Not shared with anyone else. */
@@ -14,13 +18,31 @@ export interface Knowledge {
 
 export function knowledgeOf(state: GameState, resident: ResidentId): Knowledge {
   const prefix = `${resident}|`
+  const beliefs = state.holdings[resident] ?? []
   return {
-    beliefs: state.holdings[resident] ?? [],
+    beliefs,
+    current: beliefs.filter((h) => !isSuperseded(state, resident, h.reportId)),
+    historical: beliefs.filter((h) => isSuperseded(state, resident, h.reportId)),
     observations: state.observations[resident] ?? [],
     confirmedFacts: Object.keys(state.proven)
       .filter((k) => k.startsWith(prefix))
       .map((k) => k.slice(prefix.length)),
   }
+}
+
+export function isSuperseded(state: GameState, resident: ResidentId, reportId: string): boolean {
+  return state.superseded[`${resident}|${reportId}`] === true
+}
+
+/**
+ * Current reports a correction rule covers for a resident: same topic, and the same subject
+ * when the rule names one. A correction never reaches beyond what its evidence demonstrates.
+ */
+export function coveredBy(state: GameState, resident: ResidentId, rule: CorrectionRule): Held[] {
+  return knowledgeOf(state, resident).current.filter((h) => {
+    const r = state.reports[h.reportId]
+    return !!r && r.kind !== 'correction' && r.topic === rule.topic && (rule.subject === undefined || r.subject === rule.subject)
+  })
 }
 
 /**

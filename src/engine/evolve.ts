@@ -27,6 +27,11 @@ export function initialState(scenario: Scenario): GameState {
     holdings,
     observations,
     transmitted: {},
+    superseded: {},
+    corrected: {},
+    retained: {},
+    released: {},
+    interpreted: {},
     penalised: {},
     planted: {},
     nextReport: 1,
@@ -34,9 +39,13 @@ export function initialState(scenario: Scenario): GameState {
   }
 }
 
-export function transmissionKey(speaker: string, listener: string, topic: string): string {
-  return `${speaker}>${listener}|${topic}`
+/** A correction opens its own key per version, so it can travel once per directed pair without erasing the old record. */
+export function transmissionKey(speaker: string, listener: string, topic: string, correctionRule?: string): string {
+  return `${speaker}>${listener}|${topic}${correctionRule ? `#${correctionRule}` : ''}`
 }
+
+export const retentionKey = (speaker: string, listener: string, retainId: string, reportId: string): string =>
+  `${speaker}>${listener}|${retainId}|${reportId}`
 
 function store(s: GameState, report: Report): void {
   s.reports[report.id] = report
@@ -115,7 +124,40 @@ export function evolve(state: GameState, ev: GameEvent): GameState {
         mode: 'heard',
         place: ev.place,
       })
-      s.transmitted[transmissionKey(ev.speaker, ev.listener, ev.report.topic)] = true
+      s.transmitted[transmissionKey(ev.speaker, ev.listener, ev.report.topic, ev.report.correction?.ruleId)] = true
+      for (const id of ev.superseded ?? []) s.superseded[`${ev.listener}|${id}`] = true
+      if (ev.report.correction) s.corrected[`${ev.listener}|${ev.report.correction.ruleId}`] = true
+      break
+    case 'CorrectionRecorded':
+      store(s, ev.report)
+      s.holdings[ev.target]?.push({
+        reportId: ev.report.id,
+        informant: PLAYER,
+        claimedOrigin: null,
+        receivedPeriod: s.period,
+        mode: 'confirmed',
+        place: s.place,
+      })
+      for (const id of ev.superseded) s.superseded[`${ev.target}|${id}`] = true
+      s.corrected[`${ev.target}|${ev.ruleId}`] = true
+      break
+    case 'InterpretationDrawn':
+      store(s, ev.report)
+      s.holdings[ev.resident]?.push({
+        reportId: ev.report.id,
+        informant: 'self',
+        claimedOrigin: null,
+        receivedPeriod: s.period,
+        mode: 'inferred',
+        place: s.place,
+      })
+      s.interpreted[`${ev.resident}|${ev.ruleId}`] = true
+      break
+    case 'ReportRetained':
+      s.retained[retentionKey(ev.speaker, ev.listener, ev.retainId, ev.reportId)] = true
+      break
+    case 'RetentionReleased':
+      s.released[retentionKey(ev.speaker, ev.listener, ev.retainId, ev.reportId)] = true
       break
     case 'PeriodOpened':
       s.period = ev.period
