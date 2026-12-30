@@ -203,7 +203,7 @@ describe('D185/D187: coverage follows the corrected assertion, not the theme', (
     const claimOf = (r: Report) => r.claim
     expect(reports.filter((r) => r.kind === 'claim').map(claimOf).sort()).toEqual(['c1', 'c2'])
     expect(knowledgeOf(s, 'x1').historical.map((h) => s.reports[h.reportId]?.claim)).toEqual(['c1'])
-    expect(knowledgeOf(s, 'x1').current.map((h) => `${s.reports[h.reportId]?.kind}:${s.reports[h.reportId]?.claim}`).sort()).toEqual(['claim:c2', 'correction:c1'])
+    expect(knowledgeOf(s, 'x1').current.map((h) => `${s.reports[h.reportId]?.kind}:${s.reports[h.reportId]?.claim}`).sort()).toEqual(['claim:c2', 'correction:correction:k1'])
   })
 
   it('a rule that names no assertion does not cover reports that carry one', () => {

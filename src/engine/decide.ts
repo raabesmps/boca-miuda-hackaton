@@ -205,7 +205,8 @@ export function decide(scenario: Scenario, state: GameState, cmd: Command): Deci
           plantedByPlayer: false,
           rumorId: null,
           version: 1,
-          ...(c.claim !== undefined ? { claim: c.claim } : {}),
+          // Its own semantic identity, distinct from the assertion it refutes (`c.claim`).
+          claim: `correction:${c.variant ?? c.id}`,
         }
         em.emit({ type: 'CorrectionRecorded', target: cmd.target, ruleId: c.id, report, superseded: covered.map((h) => h.reportId) })
       }

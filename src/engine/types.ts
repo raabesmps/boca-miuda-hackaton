@@ -118,6 +118,8 @@ export interface CorrectionRule {
    * (both absent counts as the same). Sharing a topic and a subject is not enough.
    */
   claim?: string
+  /** The identity of the corrective variant this rule creates. Defaults to the rule id. */
+  variant?: string
 }
 
 /** An action residents who are present can see. They see the act, not its content. */
