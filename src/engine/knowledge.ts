@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // What each resident knows. Rules about a resident read it from here and
 // nowhere else, so nobody learns something they were not told or did not see.
-import type { CorrectionRule, FactId, GameState, Held, Observation, ResidentId } from './types'
+import type { CorrectionRule, FactId, GameState, Held, Observation, Report, ResidentId, Scenario } from './types'
 
 export interface Knowledge {
   /** Reports the resident holds, with provenance. Rumours are not facts. Nothing is ever removed. */
@@ -41,8 +41,26 @@ export function isSuperseded(state: GameState, resident: ResidentId, reportId: s
 export function coveredBy(state: GameState, resident: ResidentId, rule: CorrectionRule): Held[] {
   return knowledgeOf(state, resident).current.filter((h) => {
     const r = state.reports[h.reportId]
-    return !!r && r.kind !== 'correction' && r.topic === rule.topic && (rule.subject === undefined || r.subject === rule.subject)
+    return !!r && ruleCovers(rule, r)
   })
+}
+
+/** Same topic, same subject when the rule names one, and the same assertion. Never mere thematic overlap. */
+export function ruleCovers(rule: CorrectionRule, report: Report): boolean {
+  return (
+    report.kind !== 'correction' &&
+    report.topic === rule.topic &&
+    (rule.subject === undefined || report.subject === rule.subject) &&
+    report.claim === rule.claim
+  )
+}
+
+/**
+ * A copy of an already corrected assertion that reaches someone who holds the correction arrives as
+ * history, not as a current claim. It is kept, it is just never current and never passed on as current.
+ */
+export function supersededOnArrival(scenario: Scenario, state: GameState, holder: ResidentId, report: Report): string[] {
+  return (scenario.corrections ?? []).some((r) => state.corrected[`${holder}|${r.id}`] && ruleCovers(r, report)) ? [report.id] : []
 }
 
 /**

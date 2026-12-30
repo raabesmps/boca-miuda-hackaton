@@ -35,7 +35,7 @@ export interface AskRule {
   public: boolean
   answerKey: string
   /** An honest question can be turned into a claim by the resident. */
-  seed?: { topic: TopicId; subject: ResidentId | null; /** Provenance of the seeded claim, when the scenario knows it. */ mode?: KnowledgeMode }
+  seed?: { topic: TopicId; subject: ResidentId | null; /** Which distinct assertion this is, within the topic and subject. */ claim?: string; /** Provenance of the seeded claim, when the scenario knows it. */ mode?: KnowledgeMode }
 }
 
 export interface ObjectRule {
@@ -66,6 +66,7 @@ export interface HelpRule {
 export interface RumorRule {
   topic: TopicId
   subject: ResidentId | null
+  claim?: string
   /** Evidence that disproves this invention. */
   contradictedBy: EvidenceId
 }
@@ -102,7 +103,7 @@ export interface Interpretation {
   id: string
   /** The resident must have seen this act. */
   observed: { action: 'examine'; object: ObjectId }
-  yields: { topic: TopicId; subject: ResidentId | null }
+  yields: { topic: TopicId; subject: ResidentId | null; claim?: string }
 }
 
 /** What a piece of evidence demonstrates, and nothing beyond it. */
@@ -112,6 +113,11 @@ export interface CorrectionRule {
   topic: TopicId
   /** When set, only reports about this subject are corrected. */
   subject?: ResidentId | null
+  /**
+   * The exact assertion the evidence refutes. A report is covered only when its claim is the same
+   * (both absent counts as the same). Sharing a topic and a subject is not enough.
+   */
+  claim?: string
 }
 
 /** An action residents who are present can see. They see the act, not its content. */
@@ -163,6 +169,8 @@ export interface Report {
   parentId: ReportId | null
   topic: TopicId
   kind: 'claim' | 'lie' | 'correction'
+  /** Which distinct assertion this is within its topic and subject. Copied unchanged when passed on. */
+  claim?: string
   /** What the content is, apart from how it was acquired. Absent means a plain claim. */
   nature?: 'inference'
   /** Set on a correction: the version it opens and the reports it was made against. */
@@ -291,7 +299,7 @@ export type EventBody =
   | { type: 'FactProven'; resident: ResidentId; fact: FactId; evidence: EvidenceId }
   | { type: 'TrustChanged'; resident: ResidentId; delta: number; value: number; reason: 'proven-fact' | 'lie-disproved' }
   | { type: 'LiePenalised'; resident: ResidentId; rumor: RumorId; reportId: ReportId }
-  | { type: 'RumorPlanted'; target: ResidentId; rumor: RumorId; report: Report }
+  | { type: 'RumorPlanted'; target: ResidentId; rumor: RumorId; report: Report; superseded?: ReportId[] }
   | { type: 'HelpGranted'; target: ResidentId; unlocks: ObjectId }
   | { type: 'HelpRefused'; target: ResidentId; reason: 'technical-block' | 'trust' }
   | { type: 'CorrectionAccepted'; target: ResidentId; evidence: EvidenceId }

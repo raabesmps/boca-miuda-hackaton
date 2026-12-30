@@ -2,7 +2,7 @@
 import { TRUST_DISPROVED_LIE, TRUST_MAX, TRUST_MIN, TRUST_PROVEN_FACT } from './constants'
 import { planClosing } from './closing'
 import { evolve } from './evolve'
-import { coveredBy, knowledgeOf } from './knowledge'
+import { coveredBy, knowledgeOf, supersededOnArrival } from './knowledge'
 import type {
   Command,
   EventBody,
@@ -106,6 +106,7 @@ export function decide(scenario: Scenario, state: GameState, cmd: Command): Deci
           plantedByPlayer: false,
           rumorId: null,
           version: 1,
+          ...(seed.claim !== undefined ? { claim: seed.claim } : {}),
         }
         em.emit({ type: 'ReportSeeded', holder: cmd.target, report, ...(seed.mode ? { mode: seed.mode } : {}) })
       }
@@ -145,6 +146,7 @@ export function decide(scenario: Scenario, state: GameState, cmd: Command): Deci
               plantedByPlayer: false,
               rumorId: null,
               version: 1,
+              ...(rule.yields.claim !== undefined ? { claim: rule.yields.claim } : {}),
             }
             em.emit({ type: 'InterpretationDrawn', resident: who, ruleId: rule.id, report })
           }
@@ -189,6 +191,8 @@ export function decide(scenario: Scenario, state: GameState, cmd: Command): Deci
       // a legitimate transmission later, and never restores trust or earns a bonus by itself.
       for (const c of open) {
         const covered = coveredBy(em.state, cmd.target, c)
+        // Another rule in this same command may already have made these reports history.
+        if (covered.length === 0) continue
         const id = `rp-${em.state.nextReport}`
         const report: Report = {
           id,
@@ -201,6 +205,7 @@ export function decide(scenario: Scenario, state: GameState, cmd: Command): Deci
           plantedByPlayer: false,
           rumorId: null,
           version: 1,
+          ...(c.claim !== undefined ? { claim: c.claim } : {}),
         }
         em.emit({ type: 'CorrectionRecorded', target: cmd.target, ruleId: c.id, report, superseded: covered.map((h) => h.reportId) })
       }
@@ -239,8 +244,10 @@ export function decide(scenario: Scenario, state: GameState, cmd: Command): Deci
         plantedByPlayer: true,
         rumorId: cmd.rumor,
         version: 1,
+        ...(rule.claim !== undefined ? { claim: rule.claim } : {}),
       }
-      em.emit({ type: 'RumorPlanted', target: cmd.target, rumor: cmd.rumor, report })
+      const old = supersededOnArrival(scenario, state, cmd.target, report)
+      em.emit({ type: 'RumorPlanted', target: cmd.target, rumor: cmd.rumor, report, ...(old.length > 0 ? { superseded: old } : {}) })
       spend(scenario, em, 1, 'action')
       break
     }

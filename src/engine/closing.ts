@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { retentionKey, transmissionKey } from './evolve'
-import { coveredBy, isSuperseded, knowledgeOf } from './knowledge'
+import { coveredBy, isSuperseded, knowledgeOf, supersededOnArrival } from './knowledge'
 import type { Consequence, EventBody, GameState, Held, PlaceId, Report, ResidentId, Scenario } from './types'
 import { PLAYER } from './types'
 
@@ -125,14 +125,15 @@ export function planClosing(scenario: Scenario, snap: GameState): EventBody[] {
       listener: pick.listener,
       claimedOrigin,
       changeReason: omits && pick.held.claimedOrigin !== null ? 'origin-omitted' : 'none',
-      ...(pick.report.correction
-        ? {
-            superseded: (() => {
+      ...(() => {
+        const superseded = pick.report.correction
+          ? (() => {
               const rule = scenario.corrections?.find((c) => c.id === pick.report.correction?.ruleId)
               return rule ? coveredBy(snap, pick.listener, rule).map((h) => h.reportId) : []
-            })(),
-          }
-        : {}),
+            })()
+          : supersededOnArrival(scenario, snap, pick.listener, report)
+        return superseded.length > 0 ? { superseded } : {}
+      })(),
     })
     // An accusation attributed to the player blocks technical help locally.
     // Hidden provenance never does: only a claimed origin that reached the listener.

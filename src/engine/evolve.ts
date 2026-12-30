@@ -96,6 +96,7 @@ export function evolve(state: GameState, ev: GameEvent): GameState {
     case 'RumorPlanted':
       store(s, ev.report)
       s.planted[ev.rumor] = true
+      for (const id of ev.superseded ?? []) s.superseded[`${ev.target}|${id}`] = true
       s.holdings[ev.target]?.push({
         reportId: ev.report.id,
         informant: PLAYER,
