@@ -121,3 +121,45 @@ describe('D192 the inspector is read-only', () => {
     expect(createEngine).toBeTypeOf('function')
   })
 })
+
+describe('D192 what the panel shows', () => {
+  const scenario = () => ({ ...createRehearsal(), observable: [{ action: 'examine' as const, object: 'obj-e' }] })
+  const observing = () => {
+    const d = driver(scenario())
+    d.mustApply({ kind: 'travel', place: 'p2' })
+    d.mustApply({ kind: 'examine', object: 'obj-e' }) // r1 and r2 stand there
+    return d.engine
+  }
+  const passedOn = () => monday(driver(scenario()), FIRST_ASK, 'none')
+
+  it('lists each observation, not only how many', async () => {
+    const e = observing()
+    const s = snapshotOf(e)
+    const seen = s.residents.flatMap((r) => r.observations.map((o) => `${r.id}:${o.object}@${o.place}/${o.period}`))
+    expect(seen.length).toBeGreaterThan(0)
+    const { createSSRApp } = await import('vue')
+    const { renderToString } = await import('vue/server-renderer')
+    const { attach } = await import('../../src/inspector/hook')
+    const Panel = (await import('../../src/inspector/InspectorPanel.vue')).default
+    attach(() => e)
+    const html = await renderToString(createSSRApp(Panel))
+    for (const r of s.residents)
+      for (const o of r.observations) expect(html).toContain(`${r.id} saw ${o.action} ${o.object} at ${o.place}, period ${o.period}`)
+  })
+
+  it('shows report, root, version and declared variant as separate columns, with their meaning', async () => {
+    const e = passedOn()
+    const { createSSRApp } = await import('vue')
+    const { renderToString } = await import('vue/server-renderer')
+    const { attach } = await import('../../src/inspector/hook')
+    const Panel = (await import('../../src/inspector/InspectorPanel.vue')).default
+    attach(() => e)
+    const html = await renderToString(createSSRApp(Panel))
+    for (const col of ['Report', 'Root', 'Parent', 'Version', 'Variant']) expect(html).toContain(`>${col}</th>`)
+    const rows = snapshotOf(e).residents.flatMap((r) => r.beliefs)
+    expect(rows.some((b) => b.version > 1)).toBe(true) // a passed-on copy has a higher version
+    expect(rows.some((b) => b.rootId !== b.reportId)).toBe(true) // and a root that is not itself
+    expect(html).toContain('(undeclared)') // the rehearsal declares no variant
+    expect(html).toContain('semantic variant declared by the scenario')
+  })
+})

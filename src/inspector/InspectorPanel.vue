@@ -33,6 +33,11 @@ function download(): void {
       <p>Period {{ snap.period }} · actions left {{ snap.budget }} · place {{ snap.place }} · scenario {{ snap.scenario }}</p>
 
       <h3>Trust, cooperation and memory</h3>
+      <p>
+        Three different things: <strong>Report</strong> is this copy, <strong>Root</strong> is the causal origin it
+        descends from, <strong>Variant</strong> is the semantic variant declared by the scenario. <strong>Version</strong>
+        counts how many times it was passed on. Only Variant is limited per topic.
+      </p>
       <table v-for="r in snap.residents" :key="r.id">
         <caption>
           {{ r.id }}: trust {{ r.trust }}, technical block {{ r.technicalBlock ? 'yes' : 'no' }}, confirmed
@@ -40,19 +45,27 @@ function download(): void {
         </caption>
         <thead>
           <tr>
-            <th scope="col">Report</th><th scope="col">Topic</th><th scope="col">Claim</th><th scope="col">Kind</th>
-            <th scope="col">Status</th><th scope="col">Mode</th><th scope="col">From</th><th scope="col">Said origin</th>
-            <th scope="col">Root</th><th scope="col">Parent</th><th scope="col">Period</th>
+            <th scope="col">Report</th><th scope="col">Root</th><th scope="col">Parent</th><th scope="col">Version</th>
+            <th scope="col">Variant</th><th scope="col">Topic</th><th scope="col">Kind</th>
+            <th scope="col">Status</th><th scope="col">Mode</th><th scope="col">From</th><th scope="col">Said origin</th><th scope="col">Period</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="b in r.beliefs" :key="b.reportId">
-            <td>{{ b.reportId }}</td><td>{{ b.topic }}</td><td>{{ b.claim || '-' }}</td><td>{{ b.kind }}/{{ b.nature }}</td>
-            <td>{{ b.status }}</td><td>{{ b.mode }}</td><td>{{ b.informant }}</td><td>{{ b.claimedOrigin ?? '-' }}</td>
-            <td>{{ b.rootId }}</td><td>{{ b.parentId ?? '-' }}</td><td>{{ b.receivedPeriod }}</td>
+            <td>{{ b.reportId }}</td><td>{{ b.rootId }}</td><td>{{ b.parentId ?? '-' }}</td><td>{{ b.version }}</td>
+            <td>{{ b.claim || '(undeclared)' }}</td><td>{{ b.topic }}</td><td>{{ b.kind }}/{{ b.nature }}</td>
+            <td>{{ b.status }}</td><td>{{ b.mode }}</td><td>{{ b.informant }}</td><td>{{ b.claimedOrigin ?? '-' }}</td><td>{{ b.receivedPeriod }}</td>
           </tr>
         </tbody>
       </table>
+
+      <h3>Observations (acts each resident saw)</h3>
+      <ul data-testid="inspector-observations">
+        <template v-for="r in snap.residents" :key="r.id">
+          <li v-for="(o, i) in r.observations" :key="r.id + i">{{ r.id }} saw {{ o.action }} {{ o.object }} at {{ o.place }}, period {{ o.period }}</li>
+        </template>
+        <li v-if="snap.residents.every((r) => r.observations.length === 0)">none</li>
+      </ul>
 
       <h3>Variants, retentions, corrections, transmissions</h3>
       <ul>
