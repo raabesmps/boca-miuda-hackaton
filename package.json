@@ -12,6 +12,7 @@
     "check:docs": "node scripts/check-docs.ts",
     "check:guard": "node scripts/confidential-guard.ts",
     "build": "vue-tsc --noEmit && vite build",
+    "build:inspector": "vue-tsc --noEmit && vite build --mode inspector --outDir dist-inspector --emptyOutDir",
     "preview": "vite preview",
     "typecheck": "vue-tsc --noEmit",
     "lint": "eslint .",

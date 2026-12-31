@@ -6,7 +6,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-const SKIP_DIRS = new Set(['node_modules', 'dist', '.git', '.serena', '.claude', 'playwright-report', 'test-results', 'coverage'])
+const SKIP_DIRS = new Set(['node_modules', 'dist', 'dist-inspector', '.git', '.serena', '.claude', 'playwright-report', 'test-results', 'coverage'])
 const TYPES = ['feat', 'fix', 'docs', 'test', 'refactor', 'perf', 'build', 'ci', 'chore']
 const TITLE = new RegExp(`^(${TYPES.join('|')})(\\([a-z0-9][a-z0-9-]*\\))?!?: \\S.*$`)
 const MAX_TITLE = 72

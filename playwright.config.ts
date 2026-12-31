@@ -13,10 +13,24 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 720 }, channel: process.env.PW_CHANNEL },
     },
     { name: 'firefox', use: { ...devices['Desktop Firefox'], viewport: { width: 1280, height: 720 } } },
+    // The Engine Inspector exists only in the dedicated technical build, served on its own port.
+    {
+      name: 'inspector',
+      testMatch: '**/*.tech.ts',
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 720 }, baseURL: 'http://localhost:4174' },
+    },
   ],
-  webServer: {
-    command: 'npm run build && npm run preview -- --port 4173 --strictPort',
-    url: 'http://localhost:4173',
-    reuseExistingServer: false,
-  },
+  webServer: [
+    {
+      command: 'npm run build && npm run preview -- --port 4173 --strictPort --bypass-lock',
+      url: 'http://localhost:4173',
+      reuseExistingServer: false,
+    },
+    {
+      // A separate output folder: the normal build used by every other test is never replaced.
+      command: 'npm run build:inspector && npm run preview -- --outDir dist-inspector --port 4174 --strictPort --bypass-lock',
+      url: 'http://localhost:4174',
+      reuseExistingServer: false,
+    },
+  ],
 })
