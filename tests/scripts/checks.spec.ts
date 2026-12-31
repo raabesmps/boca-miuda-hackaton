@@ -126,5 +126,7 @@ describe('confidential guard', () => {
     expect(run(env, make('feat: mentions zorblax'))).toBe(1)
     expect(run({ ...env, GUARD_TITLE: 'fix: quuxmore' }, make('feat: neutral'))).toBe(1)
     expect(run({ GUARD_TERMS_FILE: join(make('feat: neutral'), 'x') }, make('feat: neutral'))).toBe(2)
-  })
+    // This test is bound by about 25 synchronous child processes (git init, add, commit, guard runs).
+    // Measured: 1.4 s on an idle machine, 9.2 s under 8 busy loops, against vitest's 5 s default. Not a hang.
+  }, 30_000)
 })
