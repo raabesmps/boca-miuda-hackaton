@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { TRUST_MIN } from '../../src/engine/constants'
 import { decide } from '../../src/engine/decide'
-import { initialState } from '../../src/engine/evolve'
+import { initialState, replay } from '../../src/engine/evolve'
 import type { Command, GameEvent, GameState, Scenario } from '../../src/engine/types'
 import { driver, type CommandBody } from './helpers'
 
@@ -77,7 +77,8 @@ describe('D190 refusal limits one specific collaboration', () => {
     const sc = lab()
     const base = initialState(sc)
     const state: GameState = { ...base, trust: { ...base.trust, r1: TRUST_MIN } }
-    const cmd = (c: CommandBody): Command => ({ ...c, commandId: `k${Math.random()}`, context: { period: 0 } }) as Command
+    let n = 0
+    const cmd = (c: CommandBody): Command => ({ ...c, commandId: `k${++n}`, context: { period: 0 } }) as Command
     expect(decide(sc, state, cmd({ kind: 'examine', object: 'o-open' })).ok).toBe(true)
     expect(decide(sc, state, cmd({ kind: 'ask', target: 'r1', topic: 't-pub' })).ok).toBe(true)
     expect(decide(sc, state, cmd({ kind: 'ask', target: 'r1', topic: 't-priv' }))).toMatchObject({ ok: false, code: 'TRUST_TOO_LOW' })
@@ -129,96 +130,26 @@ describe('D189 social and investigative consequences are independent and coexist
     expect(d.engine.state.evidence).toEqual(evidence) // access, not proof
   })
 
-  it('evidence already obtained never disappears when relations get worse', () => {
+  it('evidence already obtained never disappears when relations get worse, at every prefix of the log', () => {
     const d = driver(lab())
     d.mustApply({ kind: 'examine', object: 'o-open' })
     d.mustApply({ kind: 'plantRumor', target: 'r2', rumor: 'ru-1' })
     d.mustApply({ kind: 'endPeriod', confirmation: d.engine.quoteEndPeriod() }) // r1 is now blocked
     d.mustApply({ kind: 'requestHelp', target: 'r1', evidence: 'ev-x' }) // refused
-    // No event ever removes evidence: the type does not exist, and the list only grows.
-    expect(new Set(eventsOf(d).map((e) => e.type))).not.toContain('EvidenceLost')
-    expect(eventsOf(d).filter((e) => e.type === 'EvidenceAcquired')).toHaveLength(1)
-    expect(d.engine.state.evidence).toContain('ev-m')
-    expect(d.send({ kind: 'examine', object: 'o-aid' })).toEqual({ status: 'rejected', code: 'OBJECT_LOCKED' }) // only help opens it
-  })
-
-  it('at the trust floor only the specific cooperation is refused; the material route and public talk remain', () => {
-    const sc = lab()
-    const base = initialState(sc)
-    const state: GameState = { ...base, trust: { ...base.trust, r1: TRUST_MIN } }
-    const cmd = (c: CommandBody): Command => ({ ...c, commandId: `k${Math.random()}`, context: { period: 0 } }) as Command
-    expect(decide(sc, state, cmd({ kind: 'examine', object: 'o-open' })).ok).toBe(true)
-    expect(decide(sc, state, cmd({ kind: 'ask', target: 'r1', topic: 't-pub' })).ok).toBe(true)
-    expect(decide(sc, state, cmd({ kind: 'ask', target: 'r1', topic: 't-priv' }))).toMatchObject({ ok: false, code: 'TRUST_TOO_LOW' })
-    expect(decide(sc, state, cmd({ kind: 'present', target: 'r1', evidence: 'ev-x' }))).toMatchObject({ ok: false, code: 'TRUST_TOO_LOW' })
-    const refused = decide(sc, state, cmd({ kind: 'requestHelp', target: 'r1', evidence: 'ev-x' }))
-    expect(refused.ok && refused.events.map((e) => e.type)).toContain('HelpRefused')
-  })
-
-  it('keeps the existing retraction: it is accepted, costs one action and lifts only the block', () => {
-    const d = blocked()
-    const budget = d.engine.state.budget
-    d.mustApply({ kind: 'correct', target: 'r1', evidence: 'ev-q' })
-    expect(d.engine.state.blocks['r1']).toBeUndefined()
-    expect(d.engine.state.budget).toBe(budget - 1)
-    expect(eventsOf(d).filter((e) => e.type === 'CorrectionAccepted')).toHaveLength(1)
-    d.mustApply({ kind: 'requestHelp', target: 'r1', evidence: 'ev-x' })
-    expect(d.engine.state.unlocked).toEqual(['o-aid'])
-  })
-})
-
-describe('D189 social and investigative consequences are independent and coexist', () => {
-  it('one action can have both, each for its own reason, at a single cost', () => {
-    const d = driver(lab())
-    d.mustApply({ kind: 'present', target: 'r2', evidence: 'ev-x' })
-    const batch = lastBatch(d)
-    const types = batch.map((e) => e.type)
-    expect(types).toContain('FactProven') // investigative
-    expect(types).toContain('TrustChanged') // social
-    expect(batch.filter((e) => e.type === 'ActionSpent')).toHaveLength(1)
-    expect(batch.filter((e) => e.type === 'ActionSpent')[0]).toMatchObject({ cost: 1 })
-  })
-
-  it('trust is not evidence: it neither adds nor removes any', () => {
-    const d = driver(lab())
-    const evidence = [...d.engine.state.evidence]
-    d.mustApply({ kind: 'present', target: 'r2', evidence: 'ev-x' })
-    d.mustApply({ kind: 'present', target: 'r2', evidence: 'ev-q' })
-    expect(d.engine.state.trust['r2']).toBeGreaterThan(0)
-    expect(d.engine.state.evidence).toEqual(evidence)
-    expect(d.engine.state.proven['r2|f-1']).toBe(true)
-  })
-
-  it('cooperation opens access but never fabricates proof', () => {
-    const d = blocked()
-    d.mustApply({ kind: 'correct', target: 'r1', evidence: 'ev-q' })
-    const evidence = [...d.engine.state.evidence]
-    d.mustApply({ kind: 'requestHelp', target: 'r1', evidence: 'ev-x' })
-    expect(d.engine.state.unlocked).toEqual(['o-aid'])
-    expect(d.engine.state.evidence).toEqual(evidence) // access, not proof
-  })
-
-  it('evidence already obtained never disappears when relations get worse', () => {
-    const d = driver(lab())
-    d.mustApply({ kind: 'examine', object: 'o-open' })
-    d.mustApply({ kind: 'plantRumor', target: 'r2', rumor: 'ru-1' })
-    d.mustApply({ kind: 'endPeriod', confirmation: d.engine.quoteEndPeriod() }) // r1 is now blocked
-    d.mustApply({ kind: 'requestHelp', target: 'r1', evidence: 'ev-x' }) // refused
-    const seen: string[][] = []
-    for (const batch of d.engine.log) void batch
+    const log = d.engine.log
     let previous: string[] = []
-    // replay prefix by prefix: the evidence list only ever grows
-    for (let n = 1; n <= d.engine.log.length; n++) {
-      const prefix = d.engine.log.slice(0, n)
-      const fresh = driver(lab())
-      void fresh
-      const evs = prefix.flatMap((b) => b.events).filter((e) => e.type === 'EvidenceAcquired').map((e) => (e.type === 'EvidenceAcquired' ? e.evidence : ''))
-      expect(evs.length).toBeGreaterThanOrEqual(previous.length)
-      previous = evs
-      seen.push(evs)
+    let sawBlock = false
+    for (let n = 1; n <= log.length; n++) {
+      const rebuilt = replay(lab(), log.slice(0, n)) // the state as it was after n commands, rebuilt from events
+      expect(rebuilt.evidence, `prefix ${n}`).toEqual(expect.arrayContaining(previous))
+      if (rebuilt.blocks['r1']) {
+        sawBlock = true
+        expect(rebuilt.evidence).toContain('ev-m') // worse relations, same evidence
+      }
+      previous = [...rebuilt.evidence]
     }
-    expect(d.engine.state.evidence).toContain('ev-m')
-    expect(d.engine.state.evidence).toEqual(expect.arrayContaining(['ev-x', 'ev-q']))
+    expect(sawBlock).toBe(true)
+    expect(previous).toEqual(expect.arrayContaining(['ev-x', 'ev-q', 'ev-m']))
   })
 
   it('does not double the cost when two consequences happen', () => {

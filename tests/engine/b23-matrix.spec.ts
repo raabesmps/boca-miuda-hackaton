@@ -130,6 +130,37 @@ describe('C3 a hypothesis is never confirmed automatically', () => {
   })
 })
 
+describe('C3 (cont.) a correction confirms individually and only what it covers', () => {
+  it('is confirmed only for the one who was shown the evidence, limited to the corrected assertion', () => {
+    const e = play()
+    const s = e.state
+    const confirmed = Object.entries(s.holdings).flatMap(([who, list]) => list.filter((h) => h.mode === 'confirmed').map((h) => ({ who, h })))
+    expect(confirmed).toHaveLength(1) // nothing else in the whole game is held as confirmed
+    expect(confirmed[0]!.who).toBe('x1')
+    const correction = s.reports[confirmed[0]!.h.reportId]!
+    expect(correction.kind).toBe('correction')
+    // limited to the content it corrects: only reports of that assertion, never the inference or anything else
+    const covered = correction.correction!.corrects.map((id) => s.reports[id]!)
+    expect(covered.length).toBeGreaterThan(0)
+    expect(covered.every((r) => r.topic === 't-s' && r.claim === 'c1' && r.kind === 'claim')).toBe(true)
+    // it proves no fact, confirms no hypothesis and no earlier report
+    expect(knowledgeOf(s, 'x1').confirmedFacts).toEqual(['f-1'])
+    const inferred = knowledgeOf(s, 'x1').beliefs.filter((h) => h.mode === 'inferred')
+    expect(inferred.length).toBeGreaterThan(0)
+    expect(inferred.every((h) => !knowledgeOf(s, 'x1').historical.includes(h))).toBe(true) // still current, still an inference
+  })
+
+  it('an indirect recipient hears the correction; it is not confirmed evidence for them', () => {
+    const e = play()
+    const s = e.state
+    const heard = knowledgeOf(s, 'x2').beliefs.find((h) => s.reports[h.reportId]?.kind === 'correction')!
+    expect(heard).toMatchObject({ mode: 'heard', informant: 'x1' })
+    expect(knowledgeOf(s, 'x2').confirmedFacts).toEqual([]) // no evidence was shown to x2
+    expect(s.corrected['x2|k1']).toBe(true) // they hold the correction, as hearsay
+    expect(knowledgeOf(s, 'x3').beliefs.some((h) => s.reports[h.reportId]?.kind === 'correction')).toBe(false)
+  })
+})
+
 describe('C4 trust, priority and contextual retention', () => {
   it('trust does not release a held-back report; the declared fact does, then only eligibility returns', () => {
     const e = play()
@@ -142,6 +173,42 @@ describe('C4 trust, priority and contextual retention', () => {
     expect(trustEvent).toBeGreaterThan(-1)
     // the proven fact that raised trust is the same one that released it: release followed the fact, not the trust value
     expect(events(e).find((x) => x.type === 'RetentionReleased')).toMatchObject({ speaker: 'x1', retainId: 'h1' })
+  })
+})
+
+describe('C4 (cont.) trust alone does not release a retention', () => {
+  const withFact = (fact: string) => campaignLab({ consequences: [{ bond: 'b1', effect: 'retain', id: 'h1', releasedByFact: fact }, { bond: 'b3', effect: 'omit-origin' }] })
+  const sentClaimsOf = (e: ReturnType<typeof createEngine>) => events(e).filter((x) => x.type === 'ReportTransmitted' && x.speaker === 'x1' && x.report.topic === 't-s' && x.report.kind === 'claim')
+
+  it('a rise in trust, without the required fact, releases nothing; the required fact does', () => {
+    const d = driver(withFact('f-2'))
+    d.mustApply({ kind: 'examine', object: 'o-1' })
+    d.mustApply({ kind: 'ask', target: 'x1', topic: 't-a' }) // closes 0: held back
+    d.mustApply({ kind: 'present', target: 'x1', evidence: 'ev-1' }) // proves f-1, not the required f-2: trust rises
+    d.mustApply({ kind: 'examine', object: 'o-2' }) // closes 1
+    expect(d.engine.state.trust['x1']).toBe(1)
+    expect(events(d.engine).map((x) => x.type)).not.toContain('RetentionReleased')
+    expect(sentClaimsOf(d.engine)).toHaveLength(0)
+    d.mustApply({ kind: 'present', target: 'x1', evidence: 'ev-2' }) // proves the required fact
+    d.mustApply({ kind: 'examine', object: 'o-3' }) // closes 2
+    expect(d.engine.state.trust['x1']).toBe(2)
+    d.mustApply({ kind: 'examine', object: 'o-4' })
+    d.mustApply({ kind: 'examine', object: 'o-5' }) // closes 3: the pair that was held back records the release
+    expect(events(d.engine).map((x) => x.type)).toContain('RetentionReleased')
+    expect(sentClaimsOf(d.engine)).toHaveLength(1) // eligible again, and only then does it go
+  })
+
+  it('priority applies to what is eligible and reorders it (also b22.spec.ts)', () => {
+    const first = (s: Scenario) => {
+      const d = driver(s)
+      d.mustApply({ kind: 'examine', object: 'o-1' })
+      d.mustApply({ kind: 'ask', target: 'x1', topic: 't-a' })
+      return events(d.engine).find((x) => x.type === 'ReportTransmitted' && x.period === 0)
+    }
+    const plain = first(campaignLab({ bonds: [], consequences: [] }))
+    const later = first(campaignLab({ bonds: [{ id: 'b1', from: 'x1', to: 'x3', category: 'c-1', place: 'q1' }], consequences: [{ bond: 'b1', effect: 'prioritise', direction: 'later' }] }))
+    expect(plain).toMatchObject({ report: { topic: 't-s' } })
+    expect(later).toMatchObject({ report: { topic: 't-i' } }) // only the order changed; both were already eligible
   })
 })
 
@@ -193,7 +260,10 @@ describe('C9 contextual refusal does not destroy the material route (b23-consequ
   })
 })
 
-describe('C10 environmental interactions have no mechanical effect', () => {
+// C10 scope, stated plainly: the engine today has ONE free interaction, travel. The guarantee demonstrated here is
+// that free travel has no mechanical effect. Other ambient interactions (free greetings and comments, D078-B) do not
+// exist in the engine yet; their homologation is FUTURE work, to be added when they are implemented. Not anticipated.
+describe('C10 free travel has no mechanical effect (other ambient interactions: future homologation)', () => {
   it('free travel changes no world state, spends nothing and starts no conversation', () => {
     const d = driver(campaignLab({ objects: { ...campaignLab().objects, 'o-q2': { place: 'q2', evidence: 'ev-6' } } }))
     const before = worldDigest(d.engine.state)
