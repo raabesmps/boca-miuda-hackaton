@@ -11,10 +11,11 @@ import {
   validateAgenda,
   type AgendaModules,
 } from '../../src/campaign'
-import { createRehearsal } from '../../src/engine'
+import { createEngine, createRehearsal, publicView, replay, validateScenario } from '../../src/engine'
 import type { GameEvent } from '../../src/engine'
 type ReportTransmitted = Extract<GameEvent, { type: 'ReportTransmitted' }>
 import { driver } from '../engine/helpers'
+import { MemoryStore, SaveSession } from '../../src/persistence/save'
 import { PERIODS, syntheticAgenda } from './agenda-synthetic'
 
 type Mut<T> = T extends readonly [infer A, infer B] ? [Mut<A>, Mut<B>] : T extends readonly (infer U)[] ? Mut<U>[] : T extends object ? { -readonly [K in keyof T]: Mut<T[K]> } : T
@@ -82,47 +83,56 @@ describe('D217 ambient presence', () => {
   })
 })
 
-describe('D218 and D219 perception', () => {
+describe('D218 and D219 perception: seeing and hearing are independent', () => {
   const a = clone(withScenes(syntheticAgenda()))
   const enc = a.schedule.encounters[0]![0]!
-  it('sees nothing of an encounter from another place', () => {
+  const grant = (over: { visible?: boolean; audible?: 'open' | 'reserved'; access?: boolean; exception?: string; rule?: 'proximity' | 'proximity-and-access' | null }) => {
+    const x = clone(a)
+    const scene = x.perception!.scenes[0]!
+    Object.assign(scene, { visible: over.visible ?? true, audible: over.audible ?? 'open', access: over.access ?? true })
+    if (over.exception) scene.exception = over.exception
+    x.places.listening = { ...x.places.listening!, [enc.place]: over.rule ?? 'proximity' }
+    if (over.rule === null) delete x.places.listening[enc.place]
+    return x
+  }
+  it('sees and hears nothing of an encounter from another place, or of one that does not exist', () => {
     const elsewhere = a.places.ids.find((p) => p !== enc.place)!
-    expect(perceive(a, 0, elsewhere, 0)).toEqual({ level: 'none', reason: 'other-place' })
-    expect(perceive(a, 0, enc.place, 7)).toEqual({ level: 'none', reason: 'no-encounter' })
+    expect(perceive(a, 0, elsewhere, 0)).toEqual({ seen: false, heard: false, reason: 'other-place' })
+    expect(perceive(a, 0, enc.place, 7)).toEqual({ seen: false, heard: false, reason: 'no-encounter' })
   })
-  it('an undeclared scene yields nothing, and is reported as pending', () => {
+  it('an undeclared scene yields neither, and is reported as pending', () => {
     const bare = syntheticAgenda()
-    expect(perceive(bare, 0, enc.place, 0)).toEqual({ level: 'none', reason: 'undeclared' })
+    expect(perceive(bare, 0, enc.place, 0)).toEqual({ seen: false, heard: false, reason: 'undeclared' })
     expect(pendingContent(bare)[0]).toMatch(/18 encounters have no declared scene/)
     expect(pendingContent(a).join()).not.toMatch(/perception/)
   })
-  it('a visible gathering identifies who is there, without the subject', () => {
-    const b = clone(a)
-    b.places.listening = {}
-    expect(perceive(b, 0, enc.place, 0)).toEqual({ level: 'conversation', participants: enc.pair, reason: 'no-listening-rule' })
-    const c = clone(a)
-    c.perception!.scenes[0]!.visible = false
-    expect(perceive(c, 0, enc.place, 0)).toEqual({ level: 'none', reason: 'not-visible' })
+  it('sees without hearing: who is gathered, but not what is said', () => {
+    for (const x of [grant({ audible: 'reserved' }), grant({ rule: 'proximity-and-access', access: false }), grant({ rule: null })]) {
+      const r = perceive(x, 0, enc.place, 0)
+      expect(r).toMatchObject({ seen: true, heard: false, participants: enc.pair })
+      expect(r.reason).toBeDefined()
+    }
   })
-  it('proximity places allow content; places that need access allow it only when the scene grants it', () => {
-    expect(a.places.listening![enc.place]).toBeDefined()
-    const open = clone(a)
-    open.places.listening = { ...open.places.listening!, [enc.place]: 'proximity' }
-    expect(perceive(open, 0, enc.place, 0).level).toBe('content')
-    const needs = clone(a)
-    needs.places.listening = { ...needs.places.listening!, [enc.place]: 'proximity-and-access' }
-    needs.perception!.scenes[0]!.access = false
-    expect(perceive(needs, 0, enc.place, 0)).toMatchObject({ level: 'conversation', reason: 'needs-access' })
-    needs.perception!.scenes[0]!.access = true
-    expect(perceive(needs, 0, enc.place, 0).level).toBe('content')
+  it('hears without seeing: what is said, but not who is speaking', () => {
+    const r = perceive(grant({ visible: false }), 0, enc.place, 0)
+    expect(r).toEqual({ seen: false, heard: true })
+    expect(r).not.toHaveProperty('participants')
   })
-  it('a reserved conversation is closed unless a narrative exception is declared; approaching does not help', () => {
-    const r = clone(a)
-    r.places.listening = { ...r.places.listening!, [enc.place]: 'proximity' }
-    r.perception!.scenes[0]!.audible = 'reserved'
-    expect(perceive(r, 0, enc.place, 0)).toMatchObject({ level: 'conversation', reason: 'reserved' })
-    r.perception!.scenes[0]!.exception = 'exception.key'
-    expect(perceive(r, 0, enc.place, 0).level).toBe('content')
+  it('neither sees nor hears when neither is authorised', () => {
+    const r = perceive(grant({ visible: false, audible: 'reserved' }), 0, enc.place, 0)
+    expect(r).toMatchObject({ seen: false, heard: false, reason: 'reserved' })
+    expect(r).not.toHaveProperty('participants')
+  })
+  it('both when both are authorised', () => {
+    expect(perceive(grant({}), 0, enc.place, 0)).toEqual({ seen: true, heard: true, participants: enc.pair })
+  })
+  it('places that need access are heard only when the scene grants it', () => {
+    expect(perceive(grant({ rule: 'proximity-and-access', access: false }), 0, enc.place, 0)).toMatchObject({ heard: false, reason: 'needs-access' })
+    expect(perceive(grant({ rule: 'proximity-and-access', access: true }), 0, enc.place, 0).heard).toBe(true)
+  })
+  it('a reserved conversation is closed unless a narrative exception is declared', () => {
+    expect(perceive(grant({ audible: 'reserved' }), 0, enc.place, 0)).toMatchObject({ heard: false, reason: 'reserved' })
+    expect(perceive(grant({ audible: 'reserved', exception: 'exception.key' }), 0, enc.place, 0).heard).toBe(true)
   })
   it('rejects scenes that match no encounter, repeat, or carry an exception without being reserved', () => {
     expect(bad((x) => (x.perception = { scenes: [{ period: 0, slot: 5, visible: true, audible: 'open' }] })).join()).toMatch(/matches no encounter/)
@@ -152,15 +162,18 @@ describe('D220 availability', () => {
     expect(availability(r, { period: 1, place: pair.place, kind: 'cooperate', resident: who }).available).toBe(true)
     expect(availability(r, { period: 2, place: pair.place, kind: 'ask', resident: who }).reasonKey).toBeUndefined()
   })
-  it('observing and listening follow perception', () => {
+  it('observing and listening follow seeing and hearing separately', () => {
     const e = a.schedule.encounters[0]![0]!
-    expect(availability(a, { period: 0, place: e.place, kind: 'observe', slot: 0 }).available).toBe(true)
+    const x = clone(a)
+    x.places.listening = { ...x.places.listening!, [e.place]: 'proximity-and-access' }
+    x.perception!.scenes[0]!.access = false
+    expect(availability(x, { period: 0, place: e.place, kind: 'observe', slot: 0 }).available).toBe(true)
+    expect(availability(x, { period: 0, place: e.place, kind: 'listen', slot: 0 })).toEqual({ available: false, reason: 'needs-access' })
+    x.perception!.scenes[0]!.access = true
+    x.perception!.scenes[0]!.visible = false
+    expect(availability(x, { period: 0, place: e.place, kind: 'observe', slot: 0 })).toEqual({ available: false, reason: 'not-visible' })
+    expect(availability(x, { period: 0, place: e.place, kind: 'listen', slot: 0 }).available).toBe(true)
     expect(availability(a, { period: 0, place: 'p9', kind: 'observe', slot: 0 })).toEqual({ available: false, reason: 'other-place' })
-    const needs = clone(a)
-    needs.places.listening = { ...needs.places.listening!, [e.place]: 'proximity-and-access' }
-    needs.perception!.scenes[0]!.access = false
-    expect(availability(needs, { period: 0, place: e.place, kind: 'observe', slot: 0 }).available).toBe(true)
-    expect(availability(needs, { period: 0, place: e.place, kind: 'listen', slot: 0 })).toEqual({ available: false, reason: 'needs-access' })
   })
   it('rejects a restriction for a bad period, an unknown resident or no interaction', () => {
     const p = bad((x) => (x.availability = { restrictions: [{ period: 99, resident: 'zz', kinds: [], reasonKey: 'k' }] })).join()
@@ -207,29 +220,169 @@ describe('no mechanical effect from ambient interactions', () => {
   })
 })
 
-describe('B2 social rules over nine periods and eighteen encounters', () => {
-  it('one transmission per meeting at most, and nothing received in a closing travels again in it', () => {
-    const a = syntheticAgenda()
-    const scenario = { ...createRehearsal(), periods: PERIODS, closingPeriods: 8, active: ['r1', 'r2', 'r3', 'r4', 'r5', 'r6'], schedule: a.schedule.schedule, encounters: a.schedule.encounters }
-    const d = driver(scenario)
-    // An honest question seeds a claim; the agenda then spreads it as it pleases.
-    const seat = a.schedule.schedule[0]!['r1']!
-    d.mustApply({ kind: 'travel', place: seat })
-    d.mustApply({ kind: 'ask', target: 'r1', topic: 't-q1' })
-    for (let i = 0; i < 8; i++) d.mustApply({ kind: 'endPeriod', confirmation: d.engine.quoteEndPeriod() })
-    const events = d.engine.log.flatMap((b) => b.events)
+const sixResidents = ['r1', 'r2', 'r3', 'r4', 'r5', 'r6']
+function campaignScenario() {
+  const a = syntheticAgenda()
+  return {
+    ...createRehearsal(),
+    id: 'campaign-lab',
+    periods: PERIODS,
+    closingPeriods: PERIODS,
+    active: sixResidents,
+    schedule: a.schedule.schedule,
+    encounters: a.schedule.encounters,
+  }
+}
+type Driver = ReturnType<typeof driver>
+const closeEarly = (d: Driver): void => d.mustApply({ kind: 'endPeriod', confirmation: d.engine.quoteEndPeriod() })
+const eventsOf = (d: Driver): GameEvent[] => d.engine.log.flatMap((b) => b.events)
+
+/** The whole campaign: an honest question seeds a claim in the first period, then every period ends early. */
+function playAll() {
+  const sc = campaignScenario()
+  const d = driver(sc)
+  d.mustApply({ kind: 'travel', place: sc.schedule[0]!['r1']! })
+  d.mustApply({ kind: 'ask', target: 'r1', topic: 't-q1' })
+  for (let i = 0; i < PERIODS; i++) closeEarly(d)
+  return { sc, d }
+}
+
+describe('D225 the last period closes before review', () => {
+  const { sc, d } = playAll()
+  const events = eventsOf(d)
+  const meetingEvents = events.filter((e) => e.type === 'ReportTransmitted' || e.type === 'EncounterSilent') as Extract<GameEvent, { period: number; slot: number }>[]
+
+  it('submits all eighteen encounters to the closing, each exactly once', () => {
+    const count = new Map<string, number>()
+    for (const e of meetingEvents) count.set(`${e.period}/${e.slot}`, (count.get(`${e.period}/${e.slot}`) ?? 0) + 1)
+    expect(count.size).toBe(18)
+    for (const n of count.values()) expect(n).toBe(1)
+    expect(events.filter((e) => e.type === 'PeriodClosed').map((e) => (e as { period: number }).period)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8])
+  })
+  it('keeps one transmission per meeting and never passes on in a closing what it received in it', () => {
     const sent = events.filter((e): e is ReportTransmitted => e.type === 'ReportTransmitted')
     expect(sent.length).toBeGreaterThan(1)
-    const perMeeting = new Map<string, number>()
-    for (const e of sent) perMeeting.set(`${e.period}/${e.slot}`, (perMeeting.get(`${e.period}/${e.slot}`) ?? 0) + 1)
-    for (const n of perMeeting.values()) expect(n).toBe(1)
-    for (let period = 0; period < 8; period++) {
+    for (let period = 0; period < PERIODS; period++) {
       const here = sent.filter((e) => e.period === period)
+      const slots = here.map((e) => e.slot)
+      expect(new Set(slots).size).toBe(slots.length)
       const made = new Set(here.map((e) => e.report.id))
       for (const e of here) expect(made.has(e.report.parentId ?? '')).toBe(false)
     }
-    // Eighteen meetings are declared; the last period has no closing, as in the homologated rules.
-    expect(a.schedule.encounters.flat()).toHaveLength(18)
-    expect(events.filter((e) => e.type === 'EncounterSilent' || e.type === 'ReportTransmitted').every((e) => 'period' in e && e.period < 8)).toBe(true)
+  })
+  it('opens no tenth period: the last closing is final and nothing follows it', () => {
+    const opened = events.filter((e) => e.type === 'PeriodOpened').map((e) => (e as { period: number }).period)
+    expect(Math.max(...opened)).toBe(PERIODS - 1)
+    const last = events[events.length - 1]!
+    expect(last).toMatchObject({ type: 'PeriodClosed', period: PERIODS - 1, final: true })
+    expect(d.engine.state).toMatchObject({ period: PERIODS - 1, budget: 0, closed: true })
+  })
+  it('review takes no action: every command is refused and the log does not grow', () => {
+    const before = d.engine.log.length
+    const results = [
+      d.send({ kind: 'travel', place: 'p1' }),
+      d.send({ kind: 'ask', target: 'r1', topic: 't-q1' }),
+      d.send({ kind: 'examine', object: 'obj-b' }),
+      d.send({ kind: 'endPeriod', confirmation: d.engine.quoteEndPeriod() }),
+    ]
+    for (const r of results) expect(r).toMatchObject({ status: 'rejected' })
+    expect(d.engine.log).toHaveLength(before)
+  })
+  it('shows the player nothing beyond the meeting markers it always showed', () => {
+    const view = publicView(d.engine.scenario, d.engine.state, d.engine.log)
+    expect(view.closed).toBe(true)
+    const finalMarkers = view.log.filter((x) => x.kind === 'encounterMarked' && x.period === PERIODS - 1)
+    for (const m of finalMarkers) expect(Object.keys(m).sort()).toEqual(['kind', 'period', 'place'])
+    expect(view.log.some((x) => x.kind === 'periodOpened' && x.period >= PERIODS)).toBe(false)
+  })
+  it('replays to the same state, and resuming a saved game processes nothing twice', () => {
+    const saved = JSON.parse(JSON.stringify(d.engine.log)) as typeof d.engine.log
+    expect(replay(sc, saved)).toEqual(d.engine.state)
+    const again = createEngine(sc, saved)
+    expect(again.state).toEqual(d.engine.state)
+    const n = again.log.length
+    const r = again.dispatch({ kind: 'endPeriod', confirmation: again.quoteEndPeriod(), commandId: 'c999', context: { period: again.state.period } })
+    expect(r.status).toBe('rejected')
+    expect(again.log).toHaveLength(n)
+    const sent = again.log.flatMap((b) => b.events).filter((e) => e.type === 'ReportTransmitted' || e.type === 'EncounterSilent')
+    expect(sent).toHaveLength(meetingEvents.length)
+  })
+  it('survives the real save path: written after the final closing, read back, same state', () => {
+    const store = new MemoryStore()
+    const writer = new SaveSession(store)
+    writer.write(sc.id, { omitsOrigin: [] }, d.engine.log)
+    const loaded = new SaveSession(store).load(() => sc)
+    expect(loaded.kind).toBe('ok')
+    if (loaded.kind !== 'ok') return
+    const resumed = createEngine(sc, loaded.batches)
+    expect(resumed.state).toEqual(d.engine.state)
+    expect(resumed.state.closed).toBe(true)
+    expect(JSON.stringify(resumed.log)).toBe(JSON.stringify(d.engine.log))
+  })
+  it('a repeated command id after the final closing changes nothing', () => {
+    const last = d.engine.log[d.engine.log.length - 1]!
+    const n = d.engine.log.length
+    const r = d.engine.dispatch({ kind: 'endPeriod', confirmation: { atSeq: 0, period: 0, cost: 0 }, commandId: last.commandId, context: { period: PERIODS - 1 } })
+    expect(r.status).toBe('duplicate')
+    expect(d.engine.log).toHaveLength(n)
+  })
+})
+
+describe('D225 the final closing applies the same rules', () => {
+  // Two periods. The only thing that can travel does so in the last closing, which must deliver it exactly once.
+  const tiny = () => ({
+    ...createRehearsal(),
+    id: 'tiny',
+    periods: 2,
+    closingPeriods: 2,
+    active: ['r1', 'r2'],
+    schedule: [{ r1: 'p2', r2: 'p2' }, { r1: 'p2', r2: 'p2' }],
+    encounters: [[], [{ pair: ['r1', 'r2'] as [string, string], place: 'p2' }]],
+    asks: [{ target: 'r1', topic: 't-q1', public: true, answerKey: 'ask.q1', seed: { topic: 't-s1', subject: 'r2' } }],
+    blocks: [],
+    helps: [],
+  })
+  it('delivers a claim in the last closing, once, whether the last period ends early or by spending its actions', () => {
+    for (const how of ['early', 'spent'] as const) {
+      const d = driver(tiny())
+      d.mustApply({ kind: 'travel', place: 'p2' })
+      closeEarly(d) // period 0 has no meetings
+      d.mustApply({ kind: 'ask', target: 'r1', topic: 't-q1' })
+      if (how === 'early') closeEarly(d)
+      else {
+        d.mustApply({ kind: 'travel', place: 'p1' })
+        d.mustApply({ kind: 'examine', object: 'obj-b' })
+      }
+      const sent = eventsOf(d).filter((e) => e.type === 'ReportTransmitted')
+      expect(sent, how).toHaveLength(1)
+      expect(sent[0]).toMatchObject({ period: 1, slot: 0 })
+      expect(d.engine.state.closed).toBe(true)
+      expect(d.send({ kind: 'travel', place: 'p2' })).toMatchObject({ status: 'rejected' })
+    }
+  })
+  it('the same run twice gives the same log', () => {
+    const run = () => {
+      const d = driver(tiny())
+      d.mustApply({ kind: 'travel', place: 'p2' })
+      closeEarly(d)
+      d.mustApply({ kind: 'ask', target: 'r1', topic: 't-q1' })
+      closeEarly(d)
+      return JSON.stringify(d.engine.log)
+    }
+    expect(run()).toBe(run())
+  })
+  it('leaves the rehearsal alone: its last period has no closing and never becomes closed', () => {
+    const d = driver(createRehearsal())
+    d.mustApply({ kind: 'travel', place: 'p2' })
+    for (let i = 0; i < 3; i++) closeEarly(d)
+    expect(d.engine.state.period).toBe(3)
+    d.mustApply({ kind: 'examine', object: 'obj-e' })
+    d.mustApply({ kind: 'travel', place: 'p1' })
+    d.mustApply({ kind: 'examine', object: 'obj-b' })
+    expect(d.engine.state.closed).toBe(false)
+    expect(publicView(d.engine.scenario, d.engine.state, d.engine.log)).not.toHaveProperty('closed')
+  })
+  it('rejects a scenario that closes more periods than it has', () => {
+    expect(validateScenario({ ...createRehearsal(), closingPeriods: 5 }).join()).toMatch(/closingPeriods \(5\) exceeds periods \(4\)/)
   })
 })

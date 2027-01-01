@@ -27,7 +27,7 @@ export function syntheticAgenda(over: Partial<AgendaModules> = {}): AgendaModule
     ])
   }
   return {
-    timeline: { periods: PERIODS, closingPeriods: 8, actionsPerPeriod: 2 },
+    timeline: { periods: PERIODS, closingPeriods: 9, actionsPerPeriod: 2 },
     places: {
       ids: PLACES,
       start: 'p1',

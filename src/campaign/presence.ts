@@ -24,40 +24,50 @@ export type PerceptionReason =
   | 'no-encounter'
   | 'other-place'
   | 'undeclared'
-  | 'not-visible'
   | 'no-listening-rule'
   | 'reserved'
   | 'needs-access'
 
+/**
+ * Seeing and hearing are independent (D218, D219 as settled by the direction): each depends only on its own
+ * declared condition. Someone who hears without seeing knows what is said but not who is speaking.
+ */
 export interface Perceived {
-  /** none: nothing of it. conversation: who is gathered, no subject. content: what is said may be known. */
-  level: 'none' | 'conversation' | 'content'
+  seen: boolean
+  heard: boolean
+  /** Only when seen: who is gathered. */
   participants?: readonly [ResidentId, ResidentId]
-  /** Why the level stops short of content, when it does. */
+  /** Why nothing, or no content, was perceived. Absent when both were. */
   reason?: PerceptionReason
 }
 
-/** D218, D219. `slot` is the encounter's position in that period. Being there costs nothing; approaching is free. */
+const NONE = (reason: PerceptionReason): Perceived => ({ seen: false, heard: false, reason })
+
+/** `slot` is the encounter's position in that period. Being there costs nothing; approaching is free. */
 export function perceive(m: AgendaModules, period: number, playerPlace: PlaceId, slot: number): Perceived {
   const enc = m.schedule.encounters[period]?.[slot]
-  if (!enc) return { level: 'none', reason: 'no-encounter' }
-  if (enc.place !== playerPlace) return { level: 'none', reason: 'other-place' }
+  if (!enc) return NONE('no-encounter')
+  if (enc.place !== playerPlace) return NONE('other-place')
   const scene = m.perception?.scenes.find((s) => s.period === period && s.slot === slot)
-  if (!scene) return { level: 'none', reason: 'undeclared' }
-  if (!scene.visible) return { level: 'none', reason: 'not-visible' }
-  const base = { participants: enc.pair } as const
+  if (!scene) return NONE('undeclared')
   const rule = m.places.listening?.[enc.place]
-  if (!rule) return { level: 'conversation', ...base, reason: 'no-listening-rule' }
-  if (scene.audible === 'reserved' && scene.exception === undefined) return { level: 'conversation', ...base, reason: 'reserved' }
-  if (rule === 'proximity-and-access' && scene.access !== true) return { level: 'conversation', ...base, reason: 'needs-access' }
-  return { level: 'content', ...base }
+  let reason: PerceptionReason | undefined
+  if (!rule) reason = 'no-listening-rule'
+  else if (scene.audible === 'reserved' && scene.exception === undefined) reason = 'reserved'
+  else if (rule === 'proximity-and-access' && scene.access !== true) reason = 'needs-access'
+  return {
+    seen: scene.visible,
+    heard: reason === undefined,
+    ...(scene.visible ? { participants: enc.pair } : {}),
+    ...(reason ? { reason } : {}),
+  }
 }
 
 export type Interaction = 'greet' | 'observe' | 'listen' | 'ask' | 'cooperate' | 'examine'
 
 export interface Availability {
   available: boolean
-  reason?: PerceptionReason | 'absent'
+  reason?: PerceptionReason | 'not-visible' | 'absent'
   /** Text key of the declared narrative reason, when a restriction applies (D220). */
   reasonKey?: string
 }
@@ -80,8 +90,10 @@ export function availability(m: AgendaModules, q: AvailabilityQuery): Availabili
   if (q.kind === 'examine') return { available: true }
   if (q.kind === 'observe' || q.kind === 'listen') {
     const seen = perceive(m, q.period, q.place, q.slot ?? -1)
-    const ok = q.kind === 'observe' ? seen.level !== 'none' : seen.level === 'content'
-    return ok ? { available: true } : { available: false, reason: seen.reason }
+    const ok = q.kind === 'observe' ? seen.seen : seen.heard
+    const placeOrScene = seen.reason === 'no-encounter' || seen.reason === 'other-place' || seen.reason === 'undeclared'
+    if (ok) return { available: true }
+    return { available: false, reason: q.kind === 'observe' && !placeOrScene ? 'not-visible' : (seen.reason ?? 'not-visible') }
   }
   const here = q.resident !== undefined && presenceAt(m, q.period, q.place).residents.includes(q.resident)
   if (!here) return { available: false, reason: 'absent' }
