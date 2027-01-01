@@ -6,6 +6,7 @@ import type {
   Bond,
   BlockRule,
   Consequence,
+  Condition,
   CorrectionRule,
   EncounterSlot,
   EvidenceId,
@@ -58,11 +59,13 @@ export interface ScheduleModule {
   encountersPerPeriod?: number
 }
 /** D224. Text keys: the document or transcript, its plain-text form for recordings, and authored factual context. */
+/** One text key, or several when one piece holds several recordings. */
+export type TextRef = string | readonly string[]
 export interface EvidencePresentation {
-  document?: string
-  transcript?: string
-  accessible?: string
-  context?: string
+  document?: TextRef
+  transcript?: TextRef
+  accessible?: TextRef
+  context?: TextRef
 }
 export interface EvidenceModule {
   initial: readonly EvidenceId[]
@@ -82,6 +85,14 @@ export interface InteractionsModule {
   helps: readonly HelpRule[]
   rumors: Record<RumorId, RumorRule>
   omitsOrigin: readonly ResidentId[]
+  /** E3-B. The line a resident gives when they decline: by trust (B2) or because of an attributed accusation (B2). Text keys. */
+  refusals?: Record<ResidentId, { trust?: string; accusation?: string }>
+  /** E3-B. What the player says and the resident answers when a correction is made, by correction id. Text keys. */
+  retractions?: Record<string, { statement: string; answer: string }>
+  /** E3-B. The free greeting a resident gives on presence. Text keys. */
+  greetings?: Record<ResidentId, string>
+  /** E3-B. Named combined criteria over knowledge. */
+  criteria?: Record<string, Condition>
   observable?: readonly ObservableRule[]
   bonds?: readonly Bond[]
   consequences?: readonly Consequence[]
@@ -98,8 +109,16 @@ export interface EndingsModule {
  * trust, clues or consequences. `places[period]` lists where a routine may put them that period; it does not
  * mean they are in all of those places at once.
  */
+export interface AmbientFigure {
+  id: string
+  places: readonly (readonly PlaceId[])[]
+  /** Two free lines, a greeting and a remark, as text keys. */
+  lines?: readonly [string, string]
+  /** Free gestures, by name, as text keys. */
+  actions?: Record<string, string>
+}
 export interface AmbientModule {
-  figures: readonly { id: string; places: readonly (readonly PlaceId[])[] }[]
+  figures: readonly AmbientFigure[]
 }
 
 /** D218, D219. One entry per encounter scene. A scene without an entry is undeclared: nothing of it is perceived. */
@@ -116,6 +135,8 @@ export interface PerceptionScene {
   exception?: string
   /** E3, D203. Text key of what a legitimate listener hears. Content is authored elsewhere. */
   heardKey?: string
+  /** E3-B. What is said, line by line. A line with no speaker is narration. Only someone who saw the gathering can tell who spoke. */
+  lines?: readonly { speaker?: ResidentId; key: string }[]
 }
 export interface PerceptionModule {
   scenes: readonly PerceptionScene[]
@@ -129,7 +150,16 @@ export interface AvailabilityModule {
 
 /** D198. Habitual places a resident can be asked about for free, by period. Null means not public. */
 export interface RoutinesModule {
-  public: Record<ResidentId, readonly (PlaceId | null)[]>
+  public?: Record<ResidentId, readonly (PlaceId | null)[]>
+  /** E3-B, D243. The habits shown in the notebook, free from the start. Text keys. */
+  entries?: readonly { person: string; headline: string; text: string }[]
+  footer?: string
+}
+
+/** E3-B, D245. The notebook's sections and the four relations a player may draw. Text keys. */
+export interface NotebookModule {
+  sections: readonly string[]
+  relations: readonly string[]
 }
 
 export interface CampaignModules {
@@ -144,9 +174,10 @@ export interface CampaignModules {
   perception?: PerceptionModule
   availability?: AvailabilityModule
   routines?: RoutinesModule
+  notebook?: NotebookModule
 }
 export type CampaignModuleName = keyof CampaignModules
-export const OPTIONAL_MODULE_NAMES: readonly CampaignModuleName[] = ['ambient', 'perception', 'availability', 'routines']
+export const OPTIONAL_MODULE_NAMES: readonly CampaignModuleName[] = ['ambient', 'perception', 'availability', 'routines', 'notebook']
 /** Required modules. */
 export const MODULE_NAMES: readonly CampaignModuleName[] = [
   'timeline',

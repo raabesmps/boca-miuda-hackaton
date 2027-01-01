@@ -254,11 +254,11 @@ describe('D203 the notebook', () => {
     let s = emptyNotebook('c')
     s = addNote(s, view(d, s), 'hypothesis', '  it was r1  ', [{ kind: 'evidence', id: 'ev-2' }])
     s = addNote(s, view(d, s), 'note', 'remember to ask again')
-    s = addRelation(s, view(d, s), { kind: 'evidence', id: 'ev-1' }, { kind: 'hypothesis', id: 'n1' }, 'seems to support')
+    s = addRelation(s, view(d, s), { kind: 'evidence', id: 'ev-1' }, { kind: 'hypothesis', id: 'n1' }, 'complements')
     s = editNote(s, view(d, s), 'n1', 'it might have been r2')
-    s = editRelation(s, 'l3', 'seems to weaken')
+    s = editRelation(s, 'l3', 'contradicts')
     expect(s.notes[0]).toMatchObject({ text: 'it might have been r2', revision: 2 })
-    expect(s.relations[0]).toMatchObject({ label: 'seems to weaken', revision: 2 })
+    expect(s.relations[0]).toMatchObject({ category: 'contradicts', revision: 2 })
     // Acquiring more evidence, even evidence that settles the matter, never touches the hypothesis.
     endEarly(d)
     d.mustApply({ kind: 'examine', object: 'o-3' })
@@ -268,7 +268,7 @@ describe('D203 the notebook', () => {
     for (const word of ['correct', 'wrong', 'verdict', 'confirmed', 'status', 'score']) expect(text.toLowerCase()).not.toContain(word)
     s = removeNote(s, 'n1')
     expect(s.relations).toEqual([]) // a relation to a removed note goes with it
-    s = removeRelation(addRelation(s, view(d, s), { kind: 'evidence', id: 'ev-1' }, { kind: 'evidence', id: 'ev-2' }), 'l4')
+    s = removeRelation(addRelation(s, view(d, s), { kind: 'evidence', id: 'ev-1' }, { kind: 'evidence', id: 'ev-2' }, 'unsure'), 'l4')
     expect(s.relations).toEqual([])
     expect(JSON.stringify([d.engine.state, d.engine.log])).not.toBe(before) // the game moved on; only by the examine above
   })

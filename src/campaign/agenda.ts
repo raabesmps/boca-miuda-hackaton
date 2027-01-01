@@ -87,6 +87,8 @@ export function validateAgenda(m: AgendaModules): string[] {
   for (const d of dupes(scenes.map(key))) p.push(`perception scene ${d} declared twice`)
   for (const s of scenes) {
     if (!schedule.encounters[s.period]?.[s.slot]) p.push(`perception scene ${key(s)} matches no encounter`)
+    const enc = schedule.encounters[s.period]?.[s.slot]
+    for (const l of s.lines ?? []) if (l.speaker !== undefined && enc && !enc.pair.includes(l.speaker)) p.push(`perception scene ${key(s)}: "${l.speaker}" is not in this encounter`)
     if (s.exception !== undefined && s.audible !== 'reserved') p.push(`perception scene ${key(s)}: an exception needs a reserved conversation`)
   }
 

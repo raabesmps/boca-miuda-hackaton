@@ -37,6 +37,8 @@ export interface ConfirmationEntry {
   fact: FactId
   source: ResidentId
   period: number
+  /** Text key of what the resident said when giving it. */
+  answerKey?: string
 }
 export interface SceneRecord {
   id: string
@@ -49,6 +51,8 @@ export interface SceneRecord {
   participants?: readonly [ResidentId, ResidentId]
   /** Text key of what was heard, when something was. */
   heardKey?: string
+  /** What was said, line by line. Who said it is shown only when the player saw the gathering. */
+  lines?: readonly { speaker?: ResidentId; key: string }[]
 }
 export interface Note {
   id: string
@@ -57,11 +61,14 @@ export interface Note {
   about: EntryRef[]
   revision: number
 }
+/** D245: the four relations a player may draw. There is no "right" one. */
+export type RelationCategory = 'same-origin' | 'contradicts' | 'complements' | 'unsure'
+export const RELATION_CATEGORIES: readonly RelationCategory[] = ['same-origin', 'contradicts', 'complements', 'unsure']
 export interface Relation {
   id: string
   a: EntryRef
   b: EntryRef
-  label: string
+  category: RelationCategory
   revision: number
 }
 
@@ -121,7 +128,10 @@ export function derivedEntries(
       else if (ev.type === 'EvidenceGranted') add(ev.evidence, 'granted')
       else if (ev.type === 'QuestionAnswered')
         answers.push({ id: `a${answers.length + 1}`, source: ev.target, topic: ev.topic, answerKey: ev.answerKey, period, place })
-      else if (ev.type === 'ConfirmationRecorded') confirmations.push({ id: ev.id, fact: ev.fact, source: ev.source, period })
+      else if (ev.type === 'ConfirmationRecorded') {
+        const answerKey = scenario.asks.find((a) => a.confirms?.id === ev.id)?.answerKey ?? scenario.helps.find((h) => h.confirms?.id === ev.id)?.answerKey
+        confirmations.push({ id: ev.id, fact: ev.fact, source: ev.source, period, ...(answerKey ? { answerKey } : {}) })
+      }
     }
   return { evidence, answers, confirmations }
 }
@@ -187,15 +197,16 @@ export function removeNote(store: NotebookStore, id: string): NotebookStore {
     relations: store.relations.filter((r) => r.a.id !== id && r.b.id !== id),
   }
 }
-export function addRelation(store: NotebookStore, view: NotebookView, a: EntryRef, b: EntryRef, label = ''): NotebookStore {
+export function addRelation(store: NotebookStore, view: NotebookView, a: EntryRef, b: EntryRef, category: RelationCategory): NotebookStore {
   checkRefs(view, [a, b])
-  const rel: Relation = { id: `l${store.next}`, a: { ...a }, b: { ...b }, label: label.trim(), revision: 1 }
+  if (!RELATION_CATEGORIES.includes(category)) throw new NotebookError('UNKNOWN_ITEM')
+  const rel: Relation = { id: `l${store.next}`, a: { ...a }, b: { ...b }, category, revision: 1 }
   return { ...store, relations: [...store.relations, rel], next: store.next + 1 }
 }
-export function editRelation(store: NotebookStore, id: string, label: string): NotebookStore {
+export function editRelation(store: NotebookStore, id: string, category: RelationCategory): NotebookStore {
   const old = store.relations.find((r) => r.id === id)
-  if (!old) throw new NotebookError('UNKNOWN_ITEM')
-  return { ...store, relations: store.relations.map((r) => (r.id === id ? { ...r, label: label.trim(), revision: r.revision + 1 } : r)) }
+  if (!old || !RELATION_CATEGORIES.includes(category)) throw new NotebookError('UNKNOWN_ITEM')
+  return { ...store, relations: store.relations.map((r) => (r.id === id ? { ...r, category, revision: r.revision + 1 } : r)) }
 }
 export function removeRelation(store: NotebookStore, id: string): NotebookStore {
   if (!store.relations.some((r) => r.id === id)) throw new NotebookError('UNKNOWN_ITEM')
@@ -221,6 +232,7 @@ export function recordScene(store: NotebookStore, agenda: AgendaModules, period:
     heard: p.heard,
     ...(p.seen && p.participants ? { participants: p.participants } : {}),
     ...(p.heard && scene?.heardKey ? { heardKey: scene.heardKey } : {}),
+    ...(p.heard && scene?.lines ? { lines: scene.lines } : {}),
   }
   return { ...store, scenes: [...store.scenes, record] }
 }
@@ -244,4 +256,105 @@ export function decodeNotebook(raw: string | null, campaign: string): NotebookLo
   } catch {
     return { kind: 'invalid' }
   }
+}
+
+// ---------------------------------------------------------------- presentation (D245)
+
+export interface PresentedItem {
+  /** For selecting the item when writing about it. Never shown. */
+  ref: EntryRef
+  heading: string
+  body: string[]
+}
+export interface PresentedSection {
+  title: string
+  items: PresentedItem[]
+}
+
+export interface PresentInput {
+  view: NotebookView
+  /** The catalogue of the language being shown. */
+  texts: Record<string, string>
+  sections: readonly string[]
+  relationLabels: readonly string[]
+  routines?: { entries?: readonly { person: string; headline: string; text: string }[]; footer?: string }
+}
+
+const asList = (t: string | readonly string[] | undefined): string[] => (t === undefined ? [] : typeof t === 'string' ? [t] : [...t])
+
+/**
+ * D245. The six sections, in order: Evidence, Accounts, Observations, Confirmations, Hypotheses, People.
+ * What is shown is only text the player can read. No technical identifier, no count of what is missing, no empty
+ * numbered slot, no sign of progress and no sign of a hypothesis being right or wrong.
+ */
+export function presentNotebook(input: PresentInput, presentation: Record<EvidenceId, EvidencePresentation> = {}): PresentedSection[] {
+  const { view, texts: t, sections } = input
+  const say = (key: string | undefined): string => (key !== undefined && key in t ? (t[key] as string) : '')
+  const name = (r: string): string => say(`resident.${r}`)
+  const lines = (keys: readonly (string | undefined)[]): string[] => keys.map(say).filter((x) => x !== '')
+  const heading = (r: EntryRef): string => {
+    switch (r.kind) {
+      case 'evidence':
+        return say(`evidence.${r.id}`)
+      case 'answer': {
+        const a = view.answers.find((x) => x.id === r.id)
+        return a ? name(a.source) : ''
+      }
+      case 'confirmation': {
+        const c = view.confirmations.find((x) => x.id === r.id)
+        return c ? name(c.source) : ''
+      }
+      case 'scene': {
+        const s = view.scenes.find((x) => x.id === r.id)
+        return s ? say(`place.${s.place}`) : ''
+      }
+      default:
+        return view.notes.find((x) => x.id === r.id)?.text ?? ''
+    }
+  }
+
+  const evidence: PresentedItem[] = view.evidence.map((e) => {
+    const p = e.presentation ?? presentation[e.id]
+    return {
+      ref: { kind: 'evidence', id: e.id },
+      heading: say(`evidence.${e.id}`),
+      body: lines([...asList(p?.document), ...asList(p?.transcript), ...asList(p?.accessible), ...asList(p?.context)]),
+    }
+  })
+  const accounts: PresentedItem[] = view.answers.map((a) => ({
+    ref: { kind: 'answer', id: a.id },
+    heading: name(a.source),
+    body: lines([a.answerKey.replace(/\.answer$/, '.question'), a.answerKey]),
+  }))
+  const observations: PresentedItem[] = view.scenes.map((s) => {
+    const said = (s.lines ?? []).map((l) => {
+      const text = say(l.key)
+      return l.speaker !== undefined && s.identified ? `${name(l.speaker)}: ${text}` : text
+    })
+    const who = s.identified && s.participants ? [s.participants.map(name).join(' · ')] : []
+    return { ref: { kind: 'scene', id: s.id }, heading: say(`place.${s.place}`), body: [...who, ...said.filter((x) => x !== '')] }
+  })
+  const confirmations: PresentedItem[] = view.confirmations.map((c) => ({
+    ref: { kind: 'confirmation', id: c.id },
+    heading: name(c.source),
+    body: lines([c.answerKey]),
+  }))
+  const hypotheses: PresentedItem[] = [
+    ...view.notes.map((n) => ({
+      ref: { kind: n.kind, id: n.id } as EntryRef,
+      heading: n.text,
+      body: n.about.map(heading).filter((x) => x !== ''),
+    })),
+    ...view.relations.map((r) => ({
+      ref: { kind: 'note', id: r.id } as EntryRef,
+      heading: say(input.relationLabels[RELATION_CATEGORIES.indexOf(r.category)]),
+      body: [heading(r.a), heading(r.b)].filter((x) => x !== ''),
+    })),
+  ]
+  const people: PresentedItem[] = [
+    ...(input.routines?.entries ?? []).map((e) => ({ ref: { kind: 'note', id: `people:${e.person}` } as EntryRef, heading: say(e.headline), body: lines([e.text]) })),
+    ...(input.routines?.footer ? [{ ref: { kind: 'note', id: 'people:footer' } as EntryRef, heading: '', body: lines([input.routines.footer]) }] : []),
+  ]
+  const all = [evidence, accounts, observations, confirmations, hypotheses, people]
+  return sections.map((title, i) => ({ title: say(title), items: all[i] ?? [] }))
 }

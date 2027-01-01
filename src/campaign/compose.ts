@@ -62,6 +62,10 @@ export function validateCampaign(pkg: CampaignPackage): string[] {
 
   for (const e of ev.initial) evid('evidence.initial', e)
   for (const id of Object.keys(ev.presentation ?? {})) evid('presentation', id)
+  for (const r of Object.keys(ix.refusals ?? {})) resident('refusals', r)
+  for (const r of Object.keys(ix.greetings ?? {})) resident('greetings', r)
+  if (m.notebook && m.notebook.relations.length !== 4) p.push('notebook: four relations are declared by D245')
+  if (m.notebook && m.notebook.sections.length !== 6) p.push('notebook: six sections are declared by D245')
   for (const [id, o] of Object.entries(ev.objects)) {
     place(`object "${id}"`, o.place)
     evid(`object "${id}"`, o.evidence)
@@ -74,7 +78,7 @@ export function validateCampaign(pkg: CampaignPackage): string[] {
   }
   for (const h of ix.helps) {
     resident('help', h.resident)
-    obj('help', h.unlocks)
+    if (h.unlocks !== undefined) obj('help', h.unlocks)
   }
   for (const [id, r] of Object.entries(ix.rumors)) evid(`rumor "${id}"`, r.contradictedBy)
   for (const r of ix.omitsOrigin) resident('omitsOrigin', r)
@@ -89,6 +93,8 @@ export function validateCampaign(pkg: CampaignPackage): string[] {
   for (const c of ix.consequences ?? []) if (!bonds.has(c.bond)) p.push(`consequence: unknown bond "${c.bond}"`)
   for (const i of ix.interpretations ?? []) obj(`interpretation "${i.id}"`, i.observed.object)
   for (const c of ix.corrections ?? []) evid(`correction "${c.id}"`, c.evidence)
+  const correctionIds = new Set((ix.corrections ?? []).map((c) => c.id))
+  for (const id of Object.keys(ix.retractions ?? {})) if (!correctionIds.has(id)) p.push(`retraction: unknown correction "${id}"`)
 
   for (const d of dupes(endings.endings.map((e) => e.id))) p.push(`duplicate ending "${d}"`)
   for (const d of dupes(endings.endings.map((e) => String(e.priority)))) p.push(`two endings share priority ${d}`)
@@ -102,11 +108,20 @@ export function validateCampaign(pkg: CampaignPackage): string[] {
     ...(m.perception?.scenes ?? []).flatMap((s) => (s.exception ? [s.exception] : [])),
     ...(m.availability?.restrictions ?? []).map((r) => r.reasonKey),
     ...(m.perception?.scenes ?? []).flatMap((s) => (s.heardKey ? [s.heardKey] : [])),
-    ...Object.values(ev.presentation ?? {}).flatMap((x) => Object.values(x)),
+    ...Object.values(ev.presentation ?? {}).flatMap((x) => Object.values(x).flat()),
+    ...Object.values(ix.refusals ?? {}).flatMap((r) => Object.values(r)),
+    ...Object.values(ix.greetings ?? {}),
+    ...(m.ambient?.figures ?? []).flatMap((f) => [...(f.lines ?? []), ...Object.values(f.actions ?? {})]),
+    ...(m.perception?.scenes ?? []).flatMap((s) => (s.lines ?? []).map((l) => l.key)),
+    ...(m.routines?.entries ?? []).flatMap((e) => [e.headline, e.text]),
+    ...(m.routines?.footer ? [m.routines.footer] : []),
+    ...(m.notebook ? [...m.notebook.sections, ...m.notebook.relations] : []),
     ...residents.ids.map(textKeys.resident),
     ...[...evidenceIds].map(textKeys.evidence),
     ...[...objectIds].map(textKeys.object),
-    ...ix.asks.map((a) => a.answerKey),
+    ...ix.asks.flatMap((a) => [a.answerKey, ...questionOf(a.answerKey)]),
+    ...ix.helps.flatMap((h) => (h.answerKey ? [h.answerKey, ...questionOf(h.answerKey)] : [])),
+    ...Object.values(ix.retractions ?? {}).flatMap((r) => [r.statement, r.answer]),
     ...endings.endings.map((e) => textKeys.ending(e.id)),
   ]
   for (const loc of LOCALES) {
@@ -119,6 +134,11 @@ export function validateCampaign(pkg: CampaignPackage): string[] {
     for (const [k, v] of Object.entries(table)) if (typeof v !== 'string' || v.trim() === '') p.push(`texts[${loc}]: key "${k}" is empty`)
   }
   return p
+}
+
+/** By convention an answer key ending in .answer has a .question beside it: what the player says. */
+function questionOf(answerKey: string): string[] {
+  return answerKey.endsWith('.answer') ? [answerKey.slice(0, -'.answer'.length) + '.question'] : []
 }
 
 /** Composes a campaign from its modules. The existing engine receives an ordinary scenario. */
@@ -149,6 +169,7 @@ export function composeCampaign(pkg: CampaignPackage): Campaign {
     ...(m.interactions.consequences && { consequences: m.interactions.consequences }),
     ...(m.interactions.interpretations && { interpretations: m.interactions.interpretations }),
     ...(m.interactions.corrections && { corrections: m.interactions.corrections }),
+    ...(m.interactions.criteria && { criteria: m.interactions.criteria }),
     ...(m.evidence.grants && { grants: m.evidence.grants }),
     ...(m.evidence.essential && { essential: m.evidence.essential }),
   }

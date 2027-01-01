@@ -106,5 +106,5 @@ export function availability(m: AgendaModules, q: AvailabilityQuery): Availabili
 
 /** D198. The habitual place by period, or undefined when the resident has no public routine. Never includes encounters. */
 export function publicRoutine(m: AgendaModules, resident: ResidentId): readonly (PlaceId | null)[] | undefined {
-  return m.routines?.public[resident]
+  return m.routines?.public?.[resident]
 }

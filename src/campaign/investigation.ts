@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // D202, D223. Pure reads about what the player may ask and re-read. Nothing here sends a command.
+import { holds } from '../engine'
 import type { EvidenceEntry } from './notebook'
 import type { GameState, ObjectId, ResidentId, Scenario, TopicId } from '../engine'
 
@@ -13,7 +14,7 @@ export function askAvailability(scenario: Scenario, state: GameState, target: Re
   const rule = scenario.asks.find((a) => a.target === target && a.topic === topic)
   if (!rule) return { available: false, reason: 'unknown' }
   if (scenario.schedule[state.period]?.[target] !== state.place) return { available: false, reason: 'absent' }
-  if (rule.requires && !rule.requires.evidence.every((e) => state.evidence.includes(e))) return { available: false, reason: 'needs-knowledge' }
+  if (rule.requires && !holds(rule.requires, state)) return { available: false, reason: 'needs-knowledge' }
   return { available: true }
 }
 
