@@ -108,3 +108,20 @@ export function availability(m: AgendaModules, q: AvailabilityQuery): Availabili
 export function publicRoutine(m: AgendaModules, resident: ResidentId): readonly (PlaceId | null)[] | undefined {
   return m.routines?.public?.[resident]
 }
+
+/** D249. Morning, afternoon or night of a three-period day, from the period alone. No real clock is involved. */
+export const dayPart = (period: number): 0 | 1 | 2 => (period % 3) as 0 | 1 | 2
+
+/** The greeting a resident gives this period: the one key, or the one that fits the part of the day. */
+export function greetingKey(greetings: Record<string, string | readonly [string, string, string]> | undefined, resident: ResidentId, period: number): string | undefined {
+  const g = greetings?.[resident]
+  return g === undefined ? undefined : typeof g === 'string' ? g : g[dayPart(period)]
+}
+
+/** D249. The lines a figure may say this period: its greeting only when it fits, and its remark. Free, with no effect. */
+export function figureLines(m: AgendaModules, id: string, period: number): string[] {
+  const f = (m.ambient?.figures ?? []).find((x) => x.id === id)
+  if (!f?.lines) return []
+  const fits = f.greetingParts === undefined || f.greetingParts.includes(dayPart(period))
+  return fits ? [...f.lines] : [f.lines[1]]
+}

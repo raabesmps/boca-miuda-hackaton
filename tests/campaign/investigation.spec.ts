@@ -182,9 +182,11 @@ describe('D222 an alternative confirmation is not a document', () => {
     expect(n.confirmations).toMatchObject([{ id: 'c1', fact: 'f4', source: 'r2' }])
     expect(n.evidence.map((e) => e.id)).toEqual(['ev-1']) // the document (ev-4) was not acquired
   })
-  it('rejects a confirmation about an unknown fact', () => {
-    const asks = lab().asks.map((a) => (a.confirms ? { ...a, confirms: { id: 'c1', fact: 'nope' } } : a))
-    expect(validateScenario(lab({ asks })).join()).toMatch(/unknown fact "nope"/)
+  it('rejects a confirmation without a fact, and lets a word carry its own fact apart from any document', () => {
+    const asks = lab().asks.map((a) => (a.confirms ? { ...a, confirms: { id: 'c1', fact: ' ' } } : a))
+    expect(validateScenario(lab({ asks })).join()).toMatch(/empty fact/)
+    const own = lab().asks.map((a) => (a.confirms ? { ...a, confirms: { id: 'c1', fact: 'said-by-someone' } } : a))
+    expect(validateScenario(lab({ asks: own }))).toEqual([])
   })
 })
 

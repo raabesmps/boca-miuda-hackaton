@@ -89,8 +89,8 @@ export interface InteractionsModule {
   refusals?: Record<ResidentId, { trust?: string; accusation?: string }>
   /** E3-B. What the player says and the resident answers when a correction is made, by correction id. Text keys. */
   retractions?: Record<string, { statement: string; answer: string }>
-  /** E3-B. The free greeting a resident gives on presence. Text keys. */
-  greetings?: Record<ResidentId, string>
+  /** E3-B. The free greeting a resident gives on presence. Text keys. Three keys are morning, afternoon and night of the day (D249). */
+  greetings?: Record<ResidentId, string | readonly [string, string, string]>
   /** E3-B. Named combined criteria over knowledge. */
   criteria?: Record<string, Condition>
   observable?: readonly ObservableRule[]
@@ -114,6 +114,8 @@ export interface AmbientFigure {
   places: readonly (readonly PlaceId[])[]
   /** Two free lines, a greeting and a remark, as text keys. */
   lines?: readonly [string, string]
+  /** E3-B.1 (D249). Parts of the day (0 morning, 1 afternoon, 2 night) in which the greeting fits. Absent: all. The remark fits always. */
+  greetingParts?: readonly (0 | 1 | 2)[]
   /** Free gestures, by name, as text keys. */
   actions?: Record<string, string>
 }

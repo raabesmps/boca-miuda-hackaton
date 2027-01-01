@@ -9,6 +9,8 @@ import {
   buildNotebook,
   composeCampaign,
   emptyNotebook,
+  figureLines,
+  greetingKey,
   presentNotebook,
   recordScene,
   selectAuthorized,
@@ -379,5 +381,114 @@ describe('the mandatory call is delivered exactly once, free, even through repla
     expect(again.state.evidence.filter((e) => e === 'ev-g')).toHaveLength(1)
     expect(again.state).toEqual(state(d))
     void none
+  })
+})
+
+describe('requirements by legitimate observation and hearing (D250)', () => {
+  const withScenes = (over: Partial<Scenario> = {}): Scenario =>
+    lab({
+      periods: 3,
+      schedule: [
+        { r1: 'hub', r2: 'hub', r3: 'far' },
+        { r1: 'hub', r2: 'hub', r3: 'far' },
+        { r1: 'hub', r2: 'hub', r3: 'far' },
+      ],
+      encounters: [[{ pair: ['r1', 'r2'], place: 'hub' }], [{ pair: ['r1', 'r2'], place: 'hub' }], []],
+      scenes: [
+        { id: 's-both', period: 0, slot: 0, seen: true, heard: true },
+        { id: 's-sound', period: 1, slot: 0, seen: false, heard: true },
+      ],
+      asks: [
+        { target: 'r1', topic: 't-seen', public: true, answerKey: 'k.seen', requires: { witnessed: { scene: 's-both', as: 'seen' } } },
+        { target: 'r1', topic: 't-heard', public: true, answerKey: 'k.heard', requires: { witnessed: { scene: 's-both', as: 'heard' } } },
+        { target: 'r1', topic: 't-sound', public: true, answerKey: 'k.sound', requires: { witnessed: { scene: 's-sound', as: 'seen' } } },
+      ],
+      helps: [{ resident: 'r1', evidence: 'ev-1', confirms: { id: 'cf-a', fact: 'said' } }],
+      criteria: {},
+      ...over,
+    })
+
+  it('is recorded at closing for someone who is there, as the scene allowed, and opens the question that rests on it', () => {
+    const d = driver(withScenes())
+    expect(holds({ witnessed: { scene: 's-both', as: 'heard' } }, state(d))).toBe(false)
+    d.mustApply({ kind: 'endPeriod', confirmation: d.engine.quoteEndPeriod() })
+    expect(evs(d).filter((e) => e.type === 'SceneWitnessed')).toHaveLength(1)
+    expect(holds({ witnessed: { scene: 's-both', as: 'seen' } }, state(d))).toBe(true)
+    expect(holds({ witnessed: { scene: 's-both', as: 'heard' } }, state(d))).toBe(true)
+    expect(d.send({ kind: 'ask', target: 'r1', topic: 't-heard' }).status).toBe('applied')
+  })
+
+  it('seeing and hearing are independent: a voice heard from outside the sight is not a sight', () => {
+    const d = driver(withScenes())
+    d.mustApply({ kind: 'endPeriod', confirmation: d.engine.quoteEndPeriod() })
+    d.mustApply({ kind: 'endPeriod', confirmation: d.engine.quoteEndPeriod() })
+    expect(holds({ witnessed: { scene: 's-sound', as: 'heard' } }, state(d))).toBe(true)
+    expect(holds({ witnessed: { scene: 's-sound', as: 'seen' } }, state(d))).toBe(false)
+    expect(d.send({ kind: 'ask', target: 'r1', topic: 't-sound' })).toMatchObject({ status: 'rejected', code: 'MISSING_EVIDENCE' })
+  })
+
+  it('someone who is elsewhere perceives nothing, and absence cancels nothing', () => {
+    const d = driver(withScenes())
+    d.mustApply({ kind: 'travel', place: 'far' })
+    d.mustApply({ kind: 'endPeriod', confirmation: d.engine.quoteEndPeriod() })
+    expect(state(d).witnessed).toEqual({})
+    expect(evs(d).some((e) => e.type === 'SceneWitnessed')).toBe(false)
+  })
+
+  it('the ambient talk is not a clue: witnessing changes no knowledge, trust, evidence or confirmation', () => {
+    const here = driver(withScenes())
+    const away = driver(withScenes())
+    away.mustApply({ kind: 'travel', place: 'far' })
+    for (const d of [here, away]) d.mustApply({ kind: 'endPeriod', confirmation: d.engine.quoteEndPeriod() })
+    const pick = (s: GameState) => ({ e: s.evidence, t: s.trust, c: s.confirmations, a: s.accounts, h: s.holdings, r: s.reports, p: s.proven })
+    expect(pick(state(here))).toEqual(pick(state(away)))
+  })
+
+  it('replay restores what was witnessed', () => {
+    const d = driver(withScenes())
+    d.mustApply({ kind: 'endPeriod', confirmation: d.engine.quoteEndPeriod() })
+    expect(replay(d.engine.scenario, d.engine.log)).toEqual(state(d))
+  })
+
+  it('refuses a requirement that names a scene that does not exist or has no encounter', () => {
+    expect(validateScenario(withScenes({ criteria: { x: { witnessed: { scene: 'nope', as: 'seen' } } } })).join()).toContain('unknown scene')
+    expect(validateScenario(withScenes({ scenes: [{ id: 's', period: 2, slot: 0, seen: true, heard: true }], asks: [], criteria: {} })).join()).toContain('no encounter')
+  })
+})
+
+describe('greetings and ambient lines by part of the day (D249)', () => {
+  const agenda = () =>
+    syntheticAgenda({
+      ambient: { figures: [{ id: 'x1', places: Array.from({ length: 9 }, () => ['p1']), lines: ['g', 'r'], greetingParts: [0] }] },
+    })
+  it('a greeting may be one line or one for each part of the day, chosen from the period alone', () => {
+    const g = { r1: ['m', 'a', 'n'] as const, r2: 'always' }
+    expect([0, 1, 2, 3, 4, 5].map((p) => greetingKey(g, 'r1', p))).toEqual(['m', 'a', 'n', 'm', 'a', 'n'])
+    expect(greetingKey(g, 'r2', 5)).toBe('always')
+    expect(greetingKey(g, 'nobody', 0)).toBeUndefined()
+  })
+  it('a figure says its greeting only when it fits and always its remark', () => {
+    expect(figureLines(agenda(), 'x1', 0)).toEqual(['g', 'r'])
+    expect(figureLines(agenda(), 'x1', 1)).toEqual(['r'])
+    expect(figureLines(agenda(), 'x1', 3)).toEqual(['g', 'r'])
+    expect(figureLines(agenda(), 'missing', 0)).toEqual([])
+  })
+  it('requires all three greeting keys in both languages', () => {
+    const p = syntheticPackage()
+    p.modules.interactions!.greetings = { r1: ['g.m', 'g.a', 'g.n'] }
+    for (const lang of ['pt-BR', 'en'] as const) Object.assign(p.texts[lang]!, { 'g.m': 'x', 'g.a': 'x', 'g.n': 'x' })
+    expect(validateCampaign(p)).toEqual([])
+    delete p.texts.en!['g.n']
+    expect(validateCampaign(p).join()).toContain('g.n')
+  })
+})
+
+describe('a confirmation carries a fact of its own, apart from any document (D250)', () => {
+  it('a word and a document never stand for each other, even about the same matter', () => {
+    const d = driver(lab())
+    d.mustApply({ kind: 'requestHelp', target: 'r1', evidence: 'ev-1' })
+    expect(state(d).confirmations['cf-a']).toBe(true)
+    expect(publicView(d.engine.scenario, state(d), d.engine.log).verified).toEqual(['f1']) // only the document verifies
+    expect(publicView(d.engine.scenario, state(d), d.engine.log).evidence).toEqual(['ev-1'])
   })
 })

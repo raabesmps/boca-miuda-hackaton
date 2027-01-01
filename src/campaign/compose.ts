@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { validateScenario, type Scenario } from '../engine'
 import { dupes, validateAgenda } from './agenda'
+import { perceive } from './presence'
 import {
   LOCALES,
   MODULE_NAMES,
@@ -110,7 +111,7 @@ export function validateCampaign(pkg: CampaignPackage): string[] {
     ...(m.perception?.scenes ?? []).flatMap((s) => (s.heardKey ? [s.heardKey] : [])),
     ...Object.values(ev.presentation ?? {}).flatMap((x) => Object.values(x).flat()),
     ...Object.values(ix.refusals ?? {}).flatMap((r) => Object.values(r)),
-    ...Object.values(ix.greetings ?? {}),
+    ...Object.values(ix.greetings ?? {}).flat(),
     ...(m.ambient?.figures ?? []).flatMap((f) => [...(f.lines ?? []), ...Object.values(f.actions ?? {})]),
     ...(m.perception?.scenes ?? []).flatMap((s) => (s.lines ?? []).map((l) => l.key)),
     ...(m.routines?.entries ?? []).flatMap((e) => [e.headline, e.text]),
@@ -134,6 +135,16 @@ export function validateCampaign(pkg: CampaignPackage): string[] {
     for (const [k, v] of Object.entries(table)) if (typeof v !== 'string' || v.trim() === '') p.push(`texts[${loc}]: key "${k}" is empty`)
   }
   return p
+}
+
+/** E3-B.1. What the player perceives at each declared scene when present at its place, resolved once from the agenda. Ids match the notebook's scene ids. */
+function perceivableScenes(m: CampaignModules): NonNullable<Scenario['scenes']> {
+  return (m.perception?.scenes ?? []).flatMap((s) => {
+    const enc = m.schedule.encounters[s.period]?.[s.slot]
+    if (!enc) return []
+    const p = perceive(m, s.period, enc.place, s.slot)
+    return [{ id: `s${s.period}-${s.slot}`, period: s.period, slot: s.slot, seen: p.seen, heard: p.heard }]
+  })
 }
 
 /** By convention an answer key ending in .answer has a .question beside it: what the player says. */
@@ -170,6 +181,7 @@ export function composeCampaign(pkg: CampaignPackage): Campaign {
     ...(m.interactions.interpretations && { interpretations: m.interactions.interpretations }),
     ...(m.interactions.corrections && { corrections: m.interactions.corrections }),
     ...(m.interactions.criteria && { criteria: m.interactions.criteria }),
+    ...(m.perception && { scenes: perceivableScenes(m) }),
     ...(m.evidence.grants && { grants: m.evidence.grants }),
     ...(m.evidence.essential && { essential: m.evidence.essential }),
   }
