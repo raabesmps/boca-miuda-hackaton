@@ -37,6 +37,8 @@ export function initialState(scenario: Scenario): GameState {
     nextReport: 1,
     applied: {},
     closed: false,
+    granted: {},
+    confirmations: {},
   }
 }
 
@@ -160,6 +162,15 @@ export function evolve(state: GameState, ev: GameEvent): GameState {
       break
     case 'RetentionReleased':
       s.released[retentionKey(ev.speaker, ev.listener, ev.retainId, ev.reportId)] = true
+      break
+    case 'EvidenceGranted':
+      if (s.granted[ev.grant]) throw new ReplayError(`grant ${ev.grant} delivered twice`)
+      s.granted[ev.grant] = true
+      if (!s.evidence.includes(ev.evidence)) s.evidence.push(ev.evidence)
+      break
+    case 'ConfirmationRecorded':
+      if (s.confirmations[ev.id]) throw new ReplayError(`confirmation ${ev.id} recorded twice`)
+      s.confirmations[ev.id] = true
       break
     case 'PeriodOpened':
       s.period = ev.period

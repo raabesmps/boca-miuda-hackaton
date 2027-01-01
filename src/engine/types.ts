@@ -36,6 +36,26 @@ export interface AskRule {
   answerKey: string
   /** An honest question can be turned into a claim by the resident. */
   seed?: { topic: TopicId; subject: ResidentId | null; /** Which distinct assertion this is, within the topic and subject. */ claim?: string; /** Provenance of the seeded claim, when the scenario knows it. */ mode?: KnowledgeMode }
+  /** E3 (D202). A specific question exists for the player only once they hold all of this. Absent: a general question. */
+  requires?: { evidence: readonly EvidenceId[] }
+  /** E3 (D222). Answering records a confirmation: a resident's word about a fact. It is not a document and is never evidence. */
+  confirms?: { id: string; fact: FactId }
+}
+
+/** E3 (D221). Objective, declarative and persistent: once met, it stays met. There is no expiry. */
+export interface AccessCondition {
+  /** The player already holds all of these. */
+  evidence?: readonly EvidenceId[]
+  /** Not before this period. */
+  fromPeriod?: number
+}
+
+/** E3 (D221, D205). A free, mandatory narrative event: it hands over evidence when a period opens. */
+export interface Grant {
+  id: string
+  /** The period whose opening delivers it. 1 or later; what the game starts with is `initialEvidence`. */
+  period: number
+  evidence: EvidenceId
 }
 
 export interface ObjectRule {
@@ -43,6 +63,8 @@ export interface ObjectRule {
   evidence: EvidenceId
   /** The object only becomes available after this resident helps. */
   unlockedByHelpFrom?: ResidentId
+  /** E3. Objective conditions for examining it. */
+  access?: AccessCondition
 }
 
 export interface EvidenceRule {
@@ -161,6 +183,9 @@ export interface Scenario {
   consequences?: readonly Consequence[]
   interpretations?: readonly Interpretation[]
   corrections?: readonly CorrectionRule[]
+  /** E3. Free mandatory events, and the evidence that must stay reachable without trust or cooperation (D222). */
+  grants?: readonly Grant[]
+  essential?: readonly EvidenceId[]
 }
 
 // ------------------------------------------------------------------ state
@@ -239,6 +264,10 @@ export interface GameState {
   applied: Record<string, number>
   /** D225: the last period has closed. Nothing more can be done; only review remains. */
   closed: boolean
+  /** E3: grants already delivered. */
+  granted: Record<string, true>
+  /** E3: confirmations already recorded. */
+  confirmations: Record<string, true>
 }
 
 // --------------------------------------------------------------- commands
@@ -300,6 +329,8 @@ export type EventBody =
   | { type: 'ReportSeeded'; holder: ResidentId; report: Report; mode?: KnowledgeMode }
   | { type: 'ActionObserved'; resident: ResidentId; action: 'examine'; object: ObjectId; place: PlaceId; period: number }
   | { type: 'EvidenceAcquired'; evidence: EvidenceId; object: ObjectId }
+  | { type: 'EvidenceGranted'; grant: string; evidence: EvidenceId }
+  | { type: 'ConfirmationRecorded'; id: string; fact: FactId; source: ResidentId }
   | { type: 'FactProven'; resident: ResidentId; fact: FactId; evidence: EvidenceId }
   | { type: 'TrustChanged'; resident: ResidentId; delta: number; value: number; reason: 'proven-fact' | 'lie-disproved' }
   | { type: 'LiePenalised'; resident: ResidentId; rumor: RumorId; reportId: ReportId }

@@ -4,6 +4,7 @@ import { planClosing } from './closing'
 import { evolve } from './evolve'
 import { coveredBy, knowledgeOf, supersededOnArrival } from './knowledge'
 import type {
+  AccessCondition,
   Command,
   EventBody,
   GameEvent,
@@ -43,6 +44,13 @@ export function placesOf(scenario: Scenario): Set<string> {
   return set
 }
 
+/** E3. Objective access: what the player holds and how far the game has come. Never trust, never a favour. */
+export function accessMet(access: AccessCondition | undefined, state: GameState): boolean {
+  if (!access) return true
+  if (access.fromPeriod !== undefined && state.period < access.fromPeriod) return false
+  return (access.evidence ?? []).every((e) => state.evidence.includes(e))
+}
+
 const isHere = (scenario: Scenario, state: GameState, resident: ResidentId): boolean =>
   scenario.schedule[state.period]?.[resident] === state.place
 
@@ -56,6 +64,8 @@ function close(scenario: Scenario, em: Emitter): void {
   }
   em.emit({ type: 'PeriodClosed', period })
   em.emit({ type: 'PeriodOpened', period: period + 1, budget: scenario.actionsPerPeriod })
+  // E3 (D221): free mandatory events arrive with the period, once, because a period opens once.
+  for (const g of scenario.grants ?? []) if (g.period === period + 1) em.emit({ type: 'EvidenceGranted', grant: g.id, evidence: g.evidence })
 }
 
 function spend(scenario: Scenario, em: Emitter, cost: number, reason: 'action' | 'end-early'): void {
@@ -97,8 +107,11 @@ export function decide(scenario: Scenario, state: GameState, cmd: Command): Deci
       if (!rule) return reject('UNKNOWN_TOPIC')
       const bad = needsAction() ?? resident(cmd.target)
       if (bad) return bad
+      if (rule.requires && !rule.requires.evidence.every((e) => state.evidence.includes(e))) return reject('MISSING_EVIDENCE')
       if (!rule.public && trustOf(cmd.target) <= TRUST_MIN) return reject('TRUST_TOO_LOW')
       em.emit({ type: 'QuestionAnswered', target: cmd.target, topic: cmd.topic, answerKey: rule.answerKey })
+      if (rule.confirms && !state.confirmations[rule.confirms.id])
+        em.emit({ type: 'ConfirmationRecorded', id: rule.confirms.id, fact: rule.confirms.fact, source: cmd.target })
       const seed = rule.seed
       const known = knowledgeOf(state, cmd.target).beliefs.some((h) => state.reports[h.reportId]?.topic === seed?.topic)
       if (seed && !known) {
@@ -127,6 +140,7 @@ export function decide(scenario: Scenario, state: GameState, cmd: Command): Deci
       if (bad) return bad
       if (obj.place !== state.place) return reject('WRONG_PLACE')
       if (obj.unlockedByHelpFrom && !state.unlocked.includes(cmd.object)) return reject('OBJECT_LOCKED')
+      if (!accessMet(obj.access, state)) return reject('OBJECT_LOCKED')
       if (state.evidence.includes(obj.evidence)) return reject('ALREADY_HAVE')
       em.emit({ type: 'EvidenceAcquired', evidence: obj.evidence, object: cmd.object })
       // Whoever is present sees the act, if the scenario says it can be seen. Not what it showed.

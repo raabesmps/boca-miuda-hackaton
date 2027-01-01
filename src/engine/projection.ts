@@ -12,7 +12,7 @@ import type {
   Scenario,
   TopicId,
 } from './types'
-import { placesOf } from './decide'
+import { accessMet, placesOf } from './decide'
 
 /**
  * Public entries describe what the player did or witnessed. They carry no
@@ -128,10 +128,10 @@ export function publicView(scenario: Scenario, state: GameState, batches: readon
     actions: {
       places: [...placesOf(scenario)].sort(),
       asks: scenario.asks
-        .filter((a) => schedule[a.target] === state.place)
+        .filter((a) => schedule[a.target] === state.place && (a.requires?.evidence ?? []).every((e) => state.evidence.includes(e)))
         .map((a) => ({ target: a.target, topic: a.topic })),
       objects: Object.entries(scenario.objects)
-        .filter(([id, o]) => o.place === state.place && !state.evidence.includes(o.evidence) && (!o.unlockedByHelpFrom || state.unlocked.includes(id)))
+        .filter(([id, o]) => o.place === state.place && !state.evidence.includes(o.evidence) && (!o.unlockedByHelpFrom || state.unlocked.includes(id)) && accessMet(o.access, state))
         .map(([id]) => id),
       helpFrom: scenario.helps.filter((h) => schedule[h.resident] === state.place).map((h) => h.resident),
     },
