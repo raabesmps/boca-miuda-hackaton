@@ -39,6 +39,7 @@ export function initialState(scenario: Scenario): GameState {
     closed: false,
     granted: {},
     confirmations: {},
+    accounts: {},
   }
 }
 
@@ -110,7 +111,7 @@ export function evolve(state: GameState, ev: GameEvent): GameState {
       })
       break
     case 'HelpGranted':
-      s.unlocked.push(ev.unlocks)
+      if (ev.unlocks !== undefined) s.unlocked.push(ev.unlocks)
       break
     case 'TechnicalBlockSet':
       s.blocks[ev.resident] = true
@@ -167,6 +168,9 @@ export function evolve(state: GameState, ev: GameEvent): GameState {
       if (s.granted[ev.grant]) throw new ReplayError(`grant ${ev.grant} delivered twice`)
       s.granted[ev.grant] = true
       if (!s.evidence.includes(ev.evidence)) s.evidence.push(ev.evidence)
+      break
+    case 'AccountLearned':
+      s.accounts[`${ev.topic}|${ev.source}`] = true
       break
     case 'ConfirmationRecorded':
       if (s.confirmations[ev.id]) throw new ReplayError(`confirmation ${ev.id} recorded twice`)

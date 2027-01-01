@@ -37,10 +37,23 @@ export interface AskRule {
   /** An honest question can be turned into a claim by the resident. */
   seed?: { topic: TopicId; subject: ResidentId | null; /** Which distinct assertion this is, within the topic and subject. */ claim?: string; /** Provenance of the seeded claim, when the scenario knows it. */ mode?: KnowledgeMode }
   /** E3 (D202). A specific question exists for the player only once they hold all of this. Absent: a general question. */
-  requires?: { evidence: readonly EvidenceId[] }
+  requires?: Condition
+  /** E3-B. What hearing this answer teaches the player: a topic they now know, with this resident as its source. */
+  teaches?: TopicId
   /** E3 (D222). Answering records a confirmation: a resident's word about a fact. It is not a document and is never evidence. */
   confirms?: { id: string; fact: FactId }
 }
+
+/**
+ * E3-B (D246). Knowledge by kind and origin. `{ evidence: [...] }` alone keeps its E3-A meaning.
+ * Having one kind never satisfies a condition that names another.
+ */
+export type Condition =
+  | { evidence: readonly EvidenceId[] }
+  | { confirmation: readonly string[] }
+  | { account: { topic: TopicId; from?: readonly ResidentId[] } }
+  | { all: readonly Condition[] }
+  | { any: readonly Condition[] }
 
 /** E3 (D221). Objective, declarative and persistent: once met, it stays met. There is no expiry. */
 export interface AccessCondition {
@@ -82,7 +95,16 @@ export interface BlockRule {
 
 export interface HelpRule {
   resident: ResidentId
-  unlocks: ObjectId
+  /** What the help opens. A help may instead (or also) give a verbal confirmation. */
+  unlocks?: ObjectId
+  /** E3-B. The evidence the player must present for this help. */
+  evidence?: EvidenceId
+  /** E3-B. What the player must already know. */
+  requires?: Condition
+  /** E3-B (D246). A verbal confirmation the help yields. It is never a document. */
+  confirms?: { id: string; fact: FactId }
+  /** E3-B. Text key of what the resident says when they agree. */
+  answerKey?: string
 }
 
 export interface RumorRule {
@@ -186,6 +208,8 @@ export interface Scenario {
   /** E3. Free mandatory events, and the evidence that must stay reachable without trust or cooperation (D222). */
   grants?: readonly Grant[]
   essential?: readonly EvidenceId[]
+  /** E3-B. Named combined criteria over knowledge, read later (for example by the ending rules). */
+  criteria?: Record<string, Condition>
 }
 
 // ------------------------------------------------------------------ state
@@ -268,6 +292,8 @@ export interface GameState {
   granted: Record<string, true>
   /** E3: confirmations already recorded. */
   confirmations: Record<string, true>
+  /** E3-B: answers the player heard, keyed `topic|source`. */
+  accounts: Record<string, true>
 }
 
 // --------------------------------------------------------------- commands
@@ -335,7 +361,8 @@ export type EventBody =
   | { type: 'TrustChanged'; resident: ResidentId; delta: number; value: number; reason: 'proven-fact' | 'lie-disproved' }
   | { type: 'LiePenalised'; resident: ResidentId; rumor: RumorId; reportId: ReportId }
   | { type: 'RumorPlanted'; target: ResidentId; rumor: RumorId; report: Report; superseded?: ReportId[] }
-  | { type: 'HelpGranted'; target: ResidentId; unlocks: ObjectId }
+  | { type: 'HelpGranted'; target: ResidentId; unlocks?: ObjectId }
+  | { type: 'AccountLearned'; topic: TopicId; source: ResidentId }
   | { type: 'HelpRefused'; target: ResidentId; reason: 'technical-block' | 'trust' }
   | { type: 'CorrectionAccepted'; target: ResidentId; evidence: EvidenceId }
   | { type: 'CorrectionRecorded'; target: ResidentId; ruleId: string; report: Report; superseded: ReportId[] }

@@ -2,6 +2,7 @@
 import { TRUST_DISPROVED_LIE, TRUST_MAX, TRUST_MIN, TRUST_PROVEN_FACT } from './constants'
 import { planClosing } from './closing'
 import { evolve } from './evolve'
+import { holds } from './condition'
 import { coveredBy, knowledgeOf, supersededOnArrival } from './knowledge'
 import type {
   AccessCondition,
@@ -107,9 +108,10 @@ export function decide(scenario: Scenario, state: GameState, cmd: Command): Deci
       if (!rule) return reject('UNKNOWN_TOPIC')
       const bad = needsAction() ?? resident(cmd.target)
       if (bad) return bad
-      if (rule.requires && !rule.requires.evidence.every((e) => state.evidence.includes(e))) return reject('MISSING_EVIDENCE')
+      if (rule.requires && !holds(rule.requires, state)) return reject('MISSING_EVIDENCE')
       if (!rule.public && trustOf(cmd.target) <= TRUST_MIN) return reject('TRUST_TOO_LOW')
       em.emit({ type: 'QuestionAnswered', target: cmd.target, topic: cmd.topic, answerKey: rule.answerKey })
+      if (rule.teaches && !state.accounts[`${rule.teaches}|${cmd.target}`]) em.emit({ type: 'AccountLearned', topic: rule.teaches, source: cmd.target })
       if (rule.confirms && !state.confirmations[rule.confirms.id])
         em.emit({ type: 'ConfirmationRecorded', id: rule.confirms.id, fact: rule.confirms.fact, source: cmd.target })
       const seed = rule.seed
@@ -241,10 +243,15 @@ export function decide(scenario: Scenario, state: GameState, cmd: Command): Deci
       const bad = needsAction() ?? resident(cmd.target)
       if (bad) return bad
       if (!state.evidence.includes(cmd.evidence)) return reject('MISSING_EVIDENCE')
-      if (state.unlocked.includes(rule.unlocks)) return reject('ALREADY_HAVE')
+      if (rule.evidence && cmd.evidence !== rule.evidence) return reject('MISSING_EVIDENCE')
+      if (rule.requires && !holds(rule.requires, state)) return reject('MISSING_EVIDENCE')
+      if ((rule.unlocks !== undefined && state.unlocked.includes(rule.unlocks)) || (rule.confirms && state.confirmations[rule.confirms.id])) return reject('ALREADY_HAVE')
       if (state.blocks[cmd.target]) em.emit({ type: 'HelpRefused', target: cmd.target, reason: 'technical-block' })
       else if (trustOf(cmd.target) <= TRUST_MIN) em.emit({ type: 'HelpRefused', target: cmd.target, reason: 'trust' })
-      else em.emit({ type: 'HelpGranted', target: cmd.target, unlocks: rule.unlocks })
+      else {
+        em.emit({ type: 'HelpGranted', target: cmd.target, ...(rule.unlocks !== undefined ? { unlocks: rule.unlocks } : {}) })
+        if (rule.confirms) em.emit({ type: 'ConfirmationRecorded', id: rule.confirms.id, fact: rule.confirms.fact, source: cmd.target })
+      }
       spend(scenario, em, 1, 'action')
       break
     }

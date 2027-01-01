@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Checks a scenario before a game starts. Nothing here runs during play.
-import type { Scenario } from './types'
+import { referencesOf } from './condition'
+import type { Condition, Scenario } from './types'
 
 /** D188: a topic may declare at most this many distinct semantic variants, corrective ones included. */
 export const MAX_VARIANTS_PER_TOPIC = 3
@@ -63,14 +64,32 @@ function validateInvestigation(sc: Scenario): string[] {
     if (from !== undefined && (!Number.isInteger(from) || from < 0 || from >= sc.periods)) p.push(`object "${id}": access.fromPeriod ${from} is out of range`)
   }
   const confirmations = new Set<string>()
-  for (const a of sc.asks) {
-    for (const e of a.requires?.evidence ?? []) need(`ask "${a.answerKey}" requires`, e)
-    if (a.confirms) {
-      if (confirmations.has(a.confirms.id)) p.push(`duplicate confirmation "${a.confirms.id}"`)
-      confirmations.add(a.confirms.id)
-      if (!facts.has(a.confirms.fact)) p.push(`confirmation "${a.confirms.id}": unknown fact "${a.confirms.fact}"`)
-    }
+  const teaches = new Set<string>()
+  const confirm = (c: { id: string; fact: string } | undefined): void => {
+    if (!c) return
+    if (confirmations.has(c.id)) p.push(`duplicate confirmation "${c.id}"`)
+    confirmations.add(c.id)
+    if (!facts.has(c.fact)) p.push(`confirmation "${c.id}": unknown fact "${c.fact}"`)
   }
+  for (const a of sc.asks) {
+    confirm(a.confirms)
+    if (a.teaches) teaches.add(a.teaches)
+  }
+  for (const h of sc.helps) confirm(h.confirms)
+  const checkCondition = (where: string, c: Condition | undefined): void => {
+    if (!c) return
+    const r = referencesOf(c)
+    for (const e of r.evidence) need(where, e)
+    for (const id of r.confirmation) if (!confirmations.has(id)) p.push(`${where}: unknown confirmation "${id}"`)
+    for (const t of r.account) if (!teaches.has(t)) p.push(`${where}: no answer teaches topic "${t}"`)
+  }
+  for (const a of sc.asks) checkCondition(`ask "${a.answerKey}" requires`, a.requires)
+  for (const h of sc.helps) {
+    checkCondition(`help "${h.resident}" requires`, h.requires)
+    if (h.evidence) need(`help "${h.resident}"`, h.evidence)
+    if (h.unlocks === undefined && !h.confirms) p.push(`help "${h.resident}" gives nothing`)
+  }
+  for (const [name, c] of Object.entries(sc.criteria ?? {})) checkCondition(`criterion "${name}"`, c)
 
   // D222: the essential material route never rests on trust or cooperation.
   const givenFree = new Set([...sc.initialEvidence, ...(sc.grants ?? []).map((g) => g.evidence)])

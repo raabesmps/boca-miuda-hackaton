@@ -12,6 +12,7 @@ import type {
   Scenario,
   TopicId,
 } from './types'
+import { holds } from './condition'
 import { accessMet, placesOf } from './decide'
 
 /**
@@ -128,7 +129,7 @@ export function publicView(scenario: Scenario, state: GameState, batches: readon
     actions: {
       places: [...placesOf(scenario)].sort(),
       asks: scenario.asks
-        .filter((a) => schedule[a.target] === state.place && (a.requires?.evidence ?? []).every((e) => state.evidence.includes(e)))
+        .filter((a) => schedule[a.target] === state.place && (!a.requires || holds(a.requires, state)))
         .map((a) => ({ target: a.target, topic: a.topic })),
       objects: Object.entries(scenario.objects)
         .filter(([id, o]) => o.place === state.place && !state.evidence.includes(o.evidence) && (!o.unlockedByHelpFrom || state.unlocked.includes(id)) && accessMet(o.access, state))
