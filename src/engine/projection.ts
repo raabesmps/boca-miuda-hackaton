@@ -48,6 +48,8 @@ export interface PublicView {
   endPeriodCost: number
   /** True after the first paid question or request of the last period, or when no action is left there. */
   demoComplete: boolean
+  /** D225: the last period has closed; only review remains. */
+  closed?: true
   /** What the player can attempt right now. Availability, never outcomes. */
   actions: {
     places: PlaceId[]
@@ -118,6 +120,8 @@ export function publicView(scenario: Scenario, state: GameState, batches: readon
     heard,
     verified: [...new Set(state.evidence.flatMap((e) => scenario.evidence[e]?.fact ?? []))],
     demoComplete: isDemoComplete(scenario, state, batches),
+    // Present only after the last closing, so every earlier projection is byte for byte what it was.
+    ...(state.closed ? { closed: true as const } : {}),
     log,
     canEndPeriod: closes && state.budget > 0,
     endPeriodCost: state.budget,

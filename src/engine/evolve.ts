@@ -36,6 +36,7 @@ export function initialState(scenario: Scenario): GameState {
     planted: {},
     nextReport: 1,
     applied: {},
+    closed: false,
   }
 }
 
@@ -168,7 +169,9 @@ export function evolve(state: GameState, ev: GameEvent): GameState {
     case 'HelpRefused':
     case 'CorrectionAccepted':
     case 'EncounterSilent':
+      break
     case 'PeriodClosed':
+      if (ev.final) s.closed = true
       break
     default:
       throw new ReplayError(`unknown event type at ${(ev as { seq: number }).seq}`)

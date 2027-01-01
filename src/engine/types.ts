@@ -237,6 +237,8 @@ export interface GameState {
   planted: Record<RumorId, true>
   nextReport: number
   applied: Record<string, number>
+  /** D225: the last period has closed. Nothing more can be done; only review remains. */
+  closed: boolean
 }
 
 // --------------------------------------------------------------- commands
@@ -341,7 +343,8 @@ export type EventBody =
       superseded?: ReportId[]
     }
   | { type: 'EncounterSilent'; period: number; slot: number; reason: 'inactive' | 'nothing-to-say' }
-  | { type: 'PeriodClosed'; period: number }
+  /** `final` marks the closing of the last period (D225): no further period opens. Absent in every earlier log. */
+  | { type: 'PeriodClosed'; period: number; final?: true }
   | { type: 'PeriodOpened'; period: number; budget: number }
 
 export type GameEvent = EventBody & { seq: number; commandId: string }

@@ -49,6 +49,11 @@ const isHere = (scenario: Scenario, state: GameState, resident: ResidentId): boo
 function close(scenario: Scenario, em: Emitter): void {
   const period = em.state.period
   for (const body of planClosing(scenario, em.state)) em.emit(body)
+  // D225: the last period closes like any other, but no tenth period opens.
+  if (period >= scenario.periods - 1) {
+    em.emit({ type: 'PeriodClosed', period, final: true })
+    return
+  }
   em.emit({ type: 'PeriodClosed', period })
   em.emit({ type: 'PeriodOpened', period: period + 1, budget: scenario.actionsPerPeriod })
 }
@@ -73,6 +78,8 @@ function changeTrust(em: Emitter, resident: ResidentId, delta: number, reason: '
 
 export function decide(scenario: Scenario, state: GameState, cmd: Command): Decision {
   if (cmd.context.period !== state.period) return reject('CONTEXT_CHANGED')
+  // D225: after the last closing only review remains, and review takes no action.
+  if (state.closed) return reject('NO_BUDGET')
   const em = new Emitter(state, cmd.commandId)
   const trustOf = (r: ResidentId): number => state.trust[r] ?? 0
   const needsAction = (): Decision | null => (state.budget < 1 ? reject('NO_BUDGET') : null)

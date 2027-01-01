@@ -34,6 +34,7 @@ export function declaredVariants(scenario: Scenario): Map<string, Set<string>> {
 
 export function validateScenario(scenario: Scenario): string[] {
   const problems: string[] = []
+  if (scenario.closingPeriods > scenario.periods) problems.push(`closingPeriods (${scenario.closingPeriods}) exceeds periods (${scenario.periods})`)
   for (const [topic, set] of [...declaredVariants(scenario)].sort((a, b) => a[0].localeCompare(b[0])))
     if (set.size > MAX_VARIANTS_PER_TOPIC)
       problems.push(`topic "${topic}" declares ${set.size} variants; the limit is ${MAX_VARIANTS_PER_TOPIC}`)
