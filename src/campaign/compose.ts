@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { validateScenario, type Scenario } from '../engine'
+import { dupes, validateAgenda } from './agenda'
 import {
   LOCALES,
   MODULE_NAMES,
@@ -25,8 +26,6 @@ export interface Campaign {
 
 export const CAMPAIGN_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
-const dupes = (xs: readonly string[]): string[] => xs.filter((x, i) => xs.indexOf(x) !== i)
-
 /**
  * Checks a package and returns every problem found, so a broken configuration is fixed in one pass.
  * Messages carry identifiers only, never text values.
@@ -40,21 +39,14 @@ export function validateCampaign(pkg: CampaignPackage): string[] {
     return p
   }
   const m = pkg.modules as CampaignModules
-  const { timeline: t, places, residents, schedule, evidence: ev, interactions: ix, endings } = m
+  const { places, residents, evidence: ev, interactions: ix, endings } = m
 
-  for (const k of ['periods', 'closingPeriods', 'actionsPerPeriod'] as const)
-    if (!Number.isInteger(t[k]) || t[k] < 1) p.push(`timeline.${k} must be a positive integer`)
-  if (t.closingPeriods > t.periods) p.push('timeline.closingPeriods exceeds periods')
+  p.push(...validateAgenda(m))
 
   const placeIds = new Set(places.ids)
   const residentIds = new Set(residents.ids)
   const evidenceIds = new Set(Object.keys(ev.evidence))
   const objectIds = new Set(Object.keys(ev.objects))
-  for (const d of dupes(places.ids)) p.push(`duplicate place "${d}"`)
-  for (const d of dupes(residents.ids)) p.push(`duplicate resident "${d}"`)
-  if (!placeIds.has(places.start)) p.push(`start place "${places.start}" is not a place`)
-  for (const r of residents.active) if (!residentIds.has(r)) p.push(`active resident "${r}" is not a resident`)
-
   const place = (where: string, id: string): void => {
     if (!placeIds.has(id)) p.push(`${where}: unknown place "${id}"`)
   }
@@ -67,24 +59,6 @@ export function validateCampaign(pkg: CampaignPackage): string[] {
   const obj = (where: string, id: string): void => {
     if (!objectIds.has(id)) p.push(`${where}: unknown object "${id}"`)
   }
-
-  if (schedule.schedule.length !== t.periods) p.push(`schedule has ${schedule.schedule.length} rows for ${t.periods} periods`)
-  if (schedule.encounters.length !== t.periods) p.push(`encounters has ${schedule.encounters.length} rows for ${t.periods} periods`)
-  schedule.schedule.forEach((row, i) => {
-    for (const [r, pl] of Object.entries(row)) {
-      if (!residents.active.includes(r)) p.push(`schedule[${i}]: "${r}" is not active`)
-      place(`schedule[${i}]`, pl)
-    }
-    for (const r of residents.active) if (!(r in row)) p.push(`schedule[${i}]: active resident "${r}" has no place`)
-  })
-  schedule.encounters.forEach((slots, i) =>
-    slots.forEach((s) => {
-      resident(`encounters[${i}]`, s.pair[0])
-      resident(`encounters[${i}]`, s.pair[1])
-      if (s.pair[0] === s.pair[1]) p.push(`encounters[${i}]: "${s.pair[0]}" meets themself`)
-      place(`encounters[${i}]`, s.place)
-    }),
-  )
 
   for (const e of ev.initial) evid('evidence.initial', e)
   for (const [id, o] of Object.entries(ev.objects)) {
@@ -122,6 +96,10 @@ export function validateCampaign(pkg: CampaignPackage): string[] {
   // Every player-facing string exists in both languages (D196, D210).
   const needed = [
     ...places.ids.map(textKeys.place),
+    ...(places.ambientOnly ?? []).map(textKeys.place),
+    ...(m.ambient?.figures ?? []).map((f) => textKeys.resident(f.id)),
+    ...(m.perception?.scenes ?? []).flatMap((s) => (s.exception ? [s.exception] : [])),
+    ...(m.availability?.restrictions ?? []).map((r) => r.reasonKey),
     ...residents.ids.map(textKeys.resident),
     ...[...evidenceIds].map(textKeys.evidence),
     ...[...objectIds].map(textKeys.object),

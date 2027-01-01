@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // D215. Selective integration: only what the allowlist names leaves the package.
-import { MODULE_NAMES, LOCALES, type Allowlist, type CampaignPackage, type Locale } from './contracts'
+import { MODULE_NAMES, OPTIONAL_MODULE_NAMES, LOCALES, type Allowlist, type CampaignPackage, type Locale } from './contracts'
 
 export class AuthorizationError extends Error {
   constructor(public readonly problems: readonly string[]) {
@@ -18,7 +18,7 @@ export function selectAuthorized(pkg: CampaignPackage, allow: Allowlist): Campai
   const p: string[] = []
   if (allow.campaign !== pkg.id) p.push('the allowlist belongs to another campaign')
   for (const m of allow.modules) {
-    if (!MODULE_NAMES.includes(m)) p.push(`unknown module "${m}"`)
+    if (!MODULE_NAMES.includes(m) && !OPTIONAL_MODULE_NAMES.includes(m)) p.push(`unknown module "${m}"`)
     else if (pkg.modules[m] === undefined) p.push(`module "${m}" is listed but absent from the package`)
   }
   for (const loc of LOCALES)

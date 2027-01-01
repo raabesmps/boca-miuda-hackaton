@@ -31,9 +31,15 @@ export interface TimelineModule {
   closingPeriods: number
   actionsPerPeriod: number
 }
+/** D219: what listening at a place needs. 'proximity' is being there; the other also needs access to the setting. */
+export type ListeningRule = 'proximity' | 'proximity-and-access'
 export interface PlacesModule {
   ids: readonly PlaceId[]
   start: PlaceId
+  /** Places that appear only as ambient settings (D217). The player does not travel there. */
+  ambientOnly?: readonly PlaceId[]
+  /** D219, by place. A place without a rule allows no listening. */
+  listening?: Record<PlaceId, ListeningRule>
 }
 export interface ResidentsModule {
   /** Every resident that may appear, including those who only meet each other off stage. */
@@ -44,6 +50,11 @@ export interface ResidentsModule {
 export interface ScheduleModule {
   schedule: readonly Record<ResidentId, PlaceId>[]
   encounters: readonly (readonly EncounterSlot[])[]
+  /**
+   * D216. When declared, every period has exactly this many encounters, each between two active residents
+   * who are at the encounter place that period, and nobody is in two encounters in the same period.
+   */
+  encountersPerPeriod?: number
 }
 export interface EvidenceModule {
   initial: readonly EvidenceId[]
@@ -68,6 +79,43 @@ export interface EndingsModule {
   endings: readonly { id: string; priority: number }[]
 }
 
+/**
+ * D217. Someone who is present in the setting without taking part in anything: no reports, knowledge,
+ * trust, clues or consequences. `places[period]` lists where a routine may put them that period; it does not
+ * mean they are in all of those places at once.
+ */
+export interface AmbientModule {
+  figures: readonly { id: string; places: readonly (readonly PlaceId[])[] }[]
+}
+
+/** D218, D219. One entry per encounter scene. A scene without an entry is undeclared: nothing of it is perceived. */
+export interface PerceptionScene {
+  period: number
+  slot: number
+  /** From the same place, the gathering can be seen and who is in it identified. */
+  visible: boolean
+  /** 'reserved' is closed unless a narrative exception is declared (D219). */
+  audible: 'open' | 'reserved'
+  /** The setting's own access condition (D219, places that need it) is met in this scene. */
+  access?: boolean
+  /** Key of the authorised narrative condition that lifts 'reserved'. */
+  exception?: string
+}
+export interface PerceptionModule {
+  scenes: readonly PerceptionScene[]
+}
+
+/** D220. A restriction is a declared narrative reason, never a side effect of an encounter. */
+export type Restrictable = 'ask' | 'cooperate'
+export interface AvailabilityModule {
+  restrictions: readonly { period: number; resident: ResidentId; kinds: readonly Restrictable[]; reasonKey: string }[]
+}
+
+/** D198. Habitual places a resident can be asked about for free, by period. Null means not public. */
+export interface RoutinesModule {
+  public: Record<ResidentId, readonly (PlaceId | null)[]>
+}
+
 export interface CampaignModules {
   timeline: TimelineModule
   places: PlacesModule
@@ -76,8 +124,14 @@ export interface CampaignModules {
   evidence: EvidenceModule
   interactions: InteractionsModule
   endings: EndingsModule
+  ambient?: AmbientModule
+  perception?: PerceptionModule
+  availability?: AvailabilityModule
+  routines?: RoutinesModule
 }
 export type CampaignModuleName = keyof CampaignModules
+export const OPTIONAL_MODULE_NAMES: readonly CampaignModuleName[] = ['ambient', 'perception', 'availability', 'routines']
+/** Required modules. */
 export const MODULE_NAMES: readonly CampaignModuleName[] = [
   'timeline',
   'places',
