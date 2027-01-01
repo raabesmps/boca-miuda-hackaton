@@ -10,6 +10,7 @@ import type {
   EncounterSlot,
   EvidenceId,
   EvidenceRule,
+  Grant,
   HelpRule,
   Interpretation,
   ObjectId,
@@ -56,10 +57,23 @@ export interface ScheduleModule {
    */
   encountersPerPeriod?: number
 }
+/** D224. Text keys: the document or transcript, its plain-text form for recordings, and authored factual context. */
+export interface EvidencePresentation {
+  document?: string
+  transcript?: string
+  accessible?: string
+  context?: string
+}
 export interface EvidenceModule {
   initial: readonly EvidenceId[]
   evidence: Record<EvidenceId, EvidenceRule>
   objects: Record<ObjectId, ObjectRule>
+  /** E3, D221. Free mandatory events. */
+  grants?: readonly Grant[]
+  /** E3, D222. Evidence whose route must not depend on trust or cooperation. */
+  essential?: readonly EvidenceId[]
+  /** E3, D224. How each piece is shown. Content is authored elsewhere; only the keys live here. */
+  presentation?: Record<EvidenceId, EvidencePresentation>
 }
 export interface InteractionsModule {
   topicOrder: readonly TopicId[]
@@ -100,6 +114,8 @@ export interface PerceptionScene {
   access?: boolean
   /** Key of the authorised narrative condition that lifts 'reserved'. */
   exception?: string
+  /** E3, D203. Text key of what a legitimate listener hears. Content is authored elsewhere. */
+  heardKey?: string
 }
 export interface PerceptionModule {
   scenes: readonly PerceptionScene[]

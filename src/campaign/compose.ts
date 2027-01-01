@@ -61,6 +61,7 @@ export function validateCampaign(pkg: CampaignPackage): string[] {
   }
 
   for (const e of ev.initial) evid('evidence.initial', e)
+  for (const id of Object.keys(ev.presentation ?? {})) evid('presentation', id)
   for (const [id, o] of Object.entries(ev.objects)) {
     place(`object "${id}"`, o.place)
     evid(`object "${id}"`, o.evidence)
@@ -100,6 +101,8 @@ export function validateCampaign(pkg: CampaignPackage): string[] {
     ...(m.ambient?.figures ?? []).map((f) => textKeys.resident(f.id)),
     ...(m.perception?.scenes ?? []).flatMap((s) => (s.exception ? [s.exception] : [])),
     ...(m.availability?.restrictions ?? []).map((r) => r.reasonKey),
+    ...(m.perception?.scenes ?? []).flatMap((s) => (s.heardKey ? [s.heardKey] : [])),
+    ...Object.values(ev.presentation ?? {}).flatMap((x) => Object.values(x)),
     ...residents.ids.map(textKeys.resident),
     ...[...evidenceIds].map(textKeys.evidence),
     ...[...objectIds].map(textKeys.object),
@@ -146,6 +149,8 @@ export function composeCampaign(pkg: CampaignPackage): Campaign {
     ...(m.interactions.consequences && { consequences: m.interactions.consequences }),
     ...(m.interactions.interpretations && { interpretations: m.interactions.interpretations }),
     ...(m.interactions.corrections && { corrections: m.interactions.corrections }),
+    ...(m.evidence.grants && { grants: m.evidence.grants }),
+    ...(m.evidence.essential && { essential: m.evidence.essential }),
   }
   const more = validateScenario(scenario)
   if (more.length > 0) throw new CampaignError(more)

@@ -7,10 +7,12 @@ export interface CampaignKeys {
   quarantinePrefix: string
   writerLock: string
   probe: string
+  /** The player's own notebook: notes, hypotheses, relations and recorded scenes. Never part of the game log. */
+  notebook: string
 }
 
 export function campaignKeys(campaignId: string): CampaignKeys {
   if (!CAMPAIGN_ID.test(campaignId)) throw new Error('campaign id must be lower case letters, digits and hyphens')
   const p = `bocamiuda:campaign:${campaignId}:v1:`
-  return { save: `${p}save`, quarantinePrefix: `${p}quarantine:`, writerLock: `${p}writer`, probe: `${p}probe` }
+  return { save: `${p}save`, quarantinePrefix: `${p}quarantine:`, writerLock: `${p}writer`, probe: `${p}probe`, notebook: `${p}notebook` }
 }
