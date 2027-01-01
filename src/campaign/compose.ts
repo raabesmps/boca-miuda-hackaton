@@ -81,7 +81,7 @@ export function validateCampaign(pkg: CampaignPackage): string[] {
     resident('help', h.resident)
     if (h.unlocks !== undefined) obj('help', h.unlocks)
   }
-  for (const [id, r] of Object.entries(ix.rumors)) evid(`rumor "${id}"`, r.contradictedBy)
+  for (const [id, r] of Object.entries(ix.rumors)) if (r.contradictedBy !== undefined) evid(`rumor "${id}"`, r.contradictedBy)
   for (const r of ix.omitsOrigin) resident('omitsOrigin', r)
   for (const o of ix.observable ?? []) obj('observable', o.object)
   const bonds = new Set((ix.bonds ?? []).map((b) => b.id))

@@ -408,37 +408,48 @@ describe('requirements by legitimate observation and hearing (D250)', () => {
       ...over,
     })
 
-  it('is recorded at closing for someone who is there, as the scene allowed, and opens the question that rests on it', () => {
+  it('is recorded when it is perceived, as the scene allowed, and opens the question that rests on it', () => {
     const d = driver(withScenes())
     expect(holds({ witnessed: { scene: 's-both', as: 'heard' } }, state(d))).toBe(false)
-    d.mustApply({ kind: 'endPeriod', confirmation: d.engine.quoteEndPeriod() })
+    d.mustApply({ kind: 'examine', object: 'o-2' }) // the player was at the encounter's place from the start of the period
     expect(evs(d).filter((e) => e.type === 'SceneWitnessed')).toHaveLength(1)
     expect(holds({ witnessed: { scene: 's-both', as: 'seen' } }, state(d))).toBe(true)
     expect(holds({ witnessed: { scene: 's-both', as: 'heard' } }, state(d))).toBe(true)
     expect(d.send({ kind: 'ask', target: 'r1', topic: 't-heard' }).status).toBe('applied')
   })
 
+  it('the record stays after leaving the place in the same period, and nothing is recorded twice', () => {
+    const d = driver(withScenes({ startPlace: 'far' }))
+    d.mustApply({ kind: 'travel', place: 'hub' }) // arrives where the conversation is
+    expect(holds({ witnessed: { scene: 's-both', as: 'heard' } }, state(d))).toBe(true)
+    d.mustApply({ kind: 'travel', place: 'far' }) // leaves before the period closes
+    d.mustApply({ kind: 'travel', place: 'hub' })
+    d.mustApply({ kind: 'travel', place: 'far' })
+    d.mustApply({ kind: 'endPeriod', confirmation: d.engine.quoteEndPeriod() })
+    expect(holds({ witnessed: { scene: 's-both', as: 'seen' } }, state(d))).toBe(true)
+    expect(holds({ witnessed: { scene: 's-both', as: 'heard' } }, state(d))).toBe(true)
+    expect(evs(d).filter((e) => e.type === 'SceneWitnessed' && e.scene === 's-both')).toHaveLength(1)
+    expect(state(d).budget).toBe(6) // perceiving cost nothing
+    expect(replay(d.engine.scenario, d.engine.log)).toEqual(state(d))
+  })
+
   it('seeing and hearing are independent: a voice heard from outside the sight is not a sight', () => {
     const d = driver(withScenes())
-    d.mustApply({ kind: 'endPeriod', confirmation: d.engine.quoteEndPeriod() })
     d.mustApply({ kind: 'endPeriod', confirmation: d.engine.quoteEndPeriod() })
     expect(holds({ witnessed: { scene: 's-sound', as: 'heard' } }, state(d))).toBe(true)
     expect(holds({ witnessed: { scene: 's-sound', as: 'seen' } }, state(d))).toBe(false)
     expect(d.send({ kind: 'ask', target: 'r1', topic: 't-sound' })).toMatchObject({ status: 'rejected', code: 'MISSING_EVIDENCE' })
   })
 
-  it('someone who is elsewhere perceives nothing, and absence cancels nothing', () => {
-    const d = driver(withScenes())
-    d.mustApply({ kind: 'travel', place: 'far' })
+  it('someone who is elsewhere all period perceives nothing, and absence cancels nothing', () => {
+    const d = driver(withScenes({ startPlace: 'far' }))
     d.mustApply({ kind: 'endPeriod', confirmation: d.engine.quoteEndPeriod() })
     expect(state(d).witnessed).toEqual({})
-    expect(evs(d).some((e) => e.type === 'SceneWitnessed')).toBe(false)
   })
 
   it('the ambient talk is not a clue: witnessing changes no knowledge, trust, evidence or confirmation', () => {
     const here = driver(withScenes())
-    const away = driver(withScenes())
-    away.mustApply({ kind: 'travel', place: 'far' })
+    const away = driver(withScenes({ startPlace: 'far' }))
     for (const d of [here, away]) d.mustApply({ kind: 'endPeriod', confirmation: d.engine.quoteEndPeriod() })
     const pick = (s: GameState) => ({ e: s.evidence, t: s.trust, c: s.confirmations, a: s.accounts, h: s.holdings, r: s.reports, p: s.proven })
     expect(pick(state(here))).toEqual(pick(state(away)))

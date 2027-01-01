@@ -55,14 +55,23 @@ export function accessMet(access: AccessCondition | undefined, state: GameState)
 const isHere = (scenario: Scenario, state: GameState, resident: ResidentId): boolean =>
   scenario.schedule[state.period]?.[resident] === state.place
 
-function close(scenario: Scenario, em: Emitter): void {
+/**
+ * E3-B.2. A scene is recorded when it is legitimately perceived: as soon as the player is at the place of an encounter of
+ * the current period. Recording is free, happens once, and leaving the place afterwards does not undo it.
+ */
+function witness(scenario: Scenario, em: Emitter): void {
   const period = em.state.period
-  // E3-B.1: what the player perceives of each encounter this period, if they are where it happens. Absence cancels nothing.
-  for (const sc of scenario.scenes ?? []) {
+  for (const sc of scenarios(scenario)) {
     if (sc.period !== period || !(sc.seen || sc.heard)) continue
     if (scenario.encounters[period]?.[sc.slot]?.place !== em.state.place) continue
-    em.emit({ type: 'SceneWitnessed', scene: sc.id, seen: sc.seen, heard: sc.heard })
+    const fresh = { seen: sc.seen && !em.state.witnessed[`${sc.id}|seen`], heard: sc.heard && !em.state.witnessed[`${sc.id}|heard`] }
+    if (fresh.seen || fresh.heard) em.emit({ type: 'SceneWitnessed', scene: sc.id, seen: fresh.seen, heard: fresh.heard })
   }
+}
+const scenarios = (s: Scenario) => s.scenes ?? []
+
+function close(scenario: Scenario, em: Emitter): void {
+  const period = em.state.period
   for (const body of planClosing(scenario, em.state)) em.emit(body)
   // D225: the last period closes like any other, but no tenth period opens.
   if (period >= scenario.periods - 1) {
@@ -73,6 +82,7 @@ function close(scenario: Scenario, em: Emitter): void {
   em.emit({ type: 'PeriodOpened', period: period + 1, budget: scenario.actionsPerPeriod })
   // E3 (D221): free mandatory events arrive with the period, once, because a period opens once.
   for (const g of scenario.grants ?? []) if (g.period === period + 1) em.emit({ type: 'EvidenceGranted', grant: g.id, evidence: g.evidence })
+  witness(scenario, em)
 }
 
 function spend(scenario: Scenario, em: Emitter, cost: number, reason: 'action' | 'end-early'): void {
@@ -98,6 +108,7 @@ export function decide(scenario: Scenario, state: GameState, cmd: Command): Deci
   // D225: after the last closing only review remains, and review takes no action.
   if (state.closed) return reject('NO_BUDGET')
   const em = new Emitter(state, cmd.commandId)
+  witness(scenario, em)
   const trustOf = (r: ResidentId): number => state.trust[r] ?? 0
   const needsAction = (): Decision | null => (state.budget < 1 ? reject('NO_BUDGET') : null)
   const resident = (id: ResidentId): Decision | null =>
@@ -107,6 +118,7 @@ export function decide(scenario: Scenario, state: GameState, cmd: Command): Deci
     case 'travel': {
       if (!placesOf(scenario).has(cmd.place)) return reject('UNKNOWN_PLACE')
       em.emit({ type: 'Traveled', place: cmd.place })
+      witness(scenario, em)
       break
     }
     case 'ask': {

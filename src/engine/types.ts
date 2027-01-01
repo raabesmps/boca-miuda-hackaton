@@ -114,7 +114,8 @@ export interface RumorRule {
   subject: ResidentId | null
   claim?: string
   /** Evidence that disproves this invention. */
-  contradictedBy: EvidenceId
+  /** Conclusive disproval. Absent when the evidence can only ground a contestation, through a correction rule. */
+  contradictedBy?: EvidenceId
 }
 
 /**
