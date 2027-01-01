@@ -146,7 +146,7 @@ export type Consequence =
       bond: string
       effect: 'omit-origin'
       /** E3-B.3 (D253). All of these must hold, besides the bond and its place. Absent: the B2.2 behaviour. */
-      when?: { /** The speaker knows the origin to be the player. */ knownOrigin?: 'player'; /** The report is not confirmed. */ unconfirmed?: true }
+      when?: { /** The speaker knows a personal origin: some person (the player or a resident) is named as the source. */ knownOrigin?: 'personal'; /** The report is not confirmed. */ unconfirmed?: true }
     }
   | { bond: string; effect: 'retain'; id: string; releasedByFact?: FactId }
 

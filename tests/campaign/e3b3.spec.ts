@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { offeredCorrections, validateCampaign } from '../../src/campaign'
 import { replay, validateScenario } from '../../src/engine'
+import { planClosing } from '../../src/engine/closing'
 import type { GameEvent, Scenario } from '../../src/engine'
 import { driver } from '../engine/helpers'
 import { syntheticPackage } from './synthetic'
@@ -35,7 +36,7 @@ function world(over: Partial<Scenario> = {}): Scenario {
     rumors: {},
     omitsOrigin: [],
     bonds: [{ id: 'b-friend', from: 'z', to: 's', category: 'friendship', place: W }],
-    consequences: [{ bond: 'b-friend', effect: 'omit-origin', when: { knownOrigin: 'player', unconfirmed: true } }],
+    consequences: [{ bond: 'b-friend', effect: 'omit-origin', when: { knownOrigin: 'personal', unconfirmed: true } }],
     corrections: [{ id: 'ct', evidence: 'ev-r', topic: 't-claim', subject: 's', variant: 'contest' }],
     ...over,
   }
@@ -77,13 +78,32 @@ describe('D253 contextual omission of origin', () => {
     expect(sent(d)[1]!.changeReason).not.toBe('origin-omitted')
   })
 
-  it('does not omit reports about someone other than the bond\'s subject', () => {
-    const d = driver(world({ asks: [{ target: 'g', topic: 't-q', public: true, answerKey: 'k.q', seed: { topic: 't-claim', subject: 'k' } }] }))
+  it('D253 conferência: the report must be about the bond\'s own subject, and the engine enforces it', () => {
+    // Same place, same speaker, same listener, same known origin; only the subject differs.
+    const about = (subject: string) =>
+      play(world({ asks: [{ target: 'g', topic: 't-q', public: true, answerKey: 'k.q', seed: { topic: 't-claim', subject } }] }))
+    const own = sent(about('s')).find((e) => e.speaker === 'z' && e.listener === 's')!
+    const other = sent(about('k')).find((e) => e.speaker === 'z' && e.listener === 's')!
+    expect(own.claimedOrigin).toBeNull()
+    expect(other).toBeDefined() // the transmission happens: it is the subject alone that decides
+    expect(other.claimedOrigin).toBe('player')
+  })
+
+  it('D253 conferência: the known origin may be any person, not only the player', () => {
+    const d = driver(world())
     d.mustApply({ kind: 'ask', target: 'g', topic: 't-q' })
-    d.mustApply({ kind: 'examine', object: 'o-r' })
-    for (let i = 0; i < 3; i++) d.mustApply({ kind: 'endPeriod', confirmation: d.engine.quoteEndPeriod() })
-    const toK = sent(d).find((e) => e.listener === 'k')
-    expect(toK?.claimedOrigin ?? 'player').toBe('player')
+    d.mustApply({ kind: 'examine', object: 'o-r' }) // closes period 0: z holds the claim
+    const st = structuredClone(d.engine.state)
+    for (const h of st.holdings['z']!) h.claimedOrigin = 'k' // someone else is named as the source
+    const out = planClosing(d.engine.scenario, st)
+    const sentNow = out.filter((e) => e.type === 'ReportTransmitted')
+    expect(sentNow).toHaveLength(1)
+    expect(sentNow[0]).toMatchObject({ speaker: 'z', listener: 's', claimedOrigin: null, changeReason: 'origin-omitted' })
+    // and when no origin is known at all the bond has nothing to omit
+    for (const h of st.holdings['z']!) h.claimedOrigin = null
+    const none = planClosing(d.engine.scenario, st).filter((e) => e.type === 'ReportTransmitted')
+    expect(none[0]).toMatchObject({ claimedOrigin: null })
+    expect((none[0] as { changeReason: string }).changeReason).not.toBe('origin-omitted')
   })
 
   it('is neither permanent nor reciprocal: without the bond there is no omission, and the listener gets no bond', () => {

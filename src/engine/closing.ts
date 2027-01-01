@@ -109,7 +109,7 @@ export function planClosing(scenario: Scenario, snap: GameState): EventBody[] {
       consequencesFor(scenario, pick.speaker, pick.report.subject, slot.place).some(
         (c) =>
           c.effect === 'omit-origin' &&
-          (c.when?.knownOrigin === undefined || pick.held.claimedOrigin === PLAYER) &&
+          (c.when?.knownOrigin === undefined || pick.held.claimedOrigin !== null) &&
           (c.when?.unconfirmed === undefined || pick.held.mode !== 'confirmed'),
       )
     const claimedOrigin = omits ? null : pick.held.claimedOrigin
