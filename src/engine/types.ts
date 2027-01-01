@@ -142,7 +142,12 @@ export interface Bond {
  */
 export type Consequence =
   | { bond: string; effect: 'prioritise'; direction: 'earlier' | 'later' }
-  | { bond: string; effect: 'omit-origin' }
+  | {
+      bond: string
+      effect: 'omit-origin'
+      /** E3-B.3 (D253). All of these must hold, besides the bond and its place. Absent: the B2.2 behaviour. */
+      when?: { /** The speaker knows the origin to be the player. */ knownOrigin?: 'player'; /** The report is not confirmed. */ unconfirmed?: true }
+    }
   | { bond: string; effect: 'retain'; id: string; releasedByFact?: FactId }
 
 /** A deterministic reading a resident draws from an act they saw. It never becomes a confirmed fact. */

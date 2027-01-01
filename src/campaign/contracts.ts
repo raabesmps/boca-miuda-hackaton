@@ -88,7 +88,7 @@ export interface InteractionsModule {
   /** E3-B. The line a resident gives when they decline: by trust (B2) or because of an attributed accusation (B2). Text keys. */
   refusals?: Record<ResidentId, { trust?: string; accusation?: string }>
   /** E3-B. What the player says and the resident answers when a correction is made, by correction id. Text keys. */
-  retractions?: Record<string, { statement: string; answer: string }>
+  retractions?: Record<string, { /** What the player chooses, as an option. */ label?: string; statement: string; answer: string }>
   /** E3-B. The free greeting a resident gives on presence. Text keys. Three keys are morning, afternoon and night of the day (D249). */
   greetings?: Record<ResidentId, string | readonly [string, string, string]>
   /** E3-B. Named combined criteria over knowledge. */

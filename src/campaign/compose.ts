@@ -122,7 +122,7 @@ export function validateCampaign(pkg: CampaignPackage): string[] {
     ...[...objectIds].map(textKeys.object),
     ...ix.asks.flatMap((a) => [a.answerKey, ...questionOf(a.answerKey)]),
     ...ix.helps.flatMap((h) => (h.answerKey ? [h.answerKey, ...questionOf(h.answerKey)] : [])),
-    ...Object.values(ix.retractions ?? {}).flatMap((r) => [r.statement, r.answer]),
+    ...Object.values(ix.retractions ?? {}).flatMap((r) => [...(r.label ? [r.label] : []), r.statement, r.answer]),
     ...endings.endings.map((e) => textKeys.ending(e.id)),
   ]
   for (const loc of LOCALES) {
