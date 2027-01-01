@@ -40,6 +40,7 @@ export function initialState(scenario: Scenario): GameState {
     granted: {},
     confirmations: {},
     accounts: {},
+    witnessed: {},
   }
 }
 
@@ -171,6 +172,10 @@ export function evolve(state: GameState, ev: GameEvent): GameState {
       break
     case 'AccountLearned':
       s.accounts[`${ev.topic}|${ev.source}`] = true
+      break
+    case 'SceneWitnessed':
+      if (ev.seen) s.witnessed[`${ev.scene}|seen`] = true
+      if (ev.heard) s.witnessed[`${ev.scene}|heard`] = true
       break
     case 'ConfirmationRecorded':
       if (s.confirmations[ev.id]) throw new ReplayError(`confirmation ${ev.id} recorded twice`)

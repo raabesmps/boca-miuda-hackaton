@@ -57,6 +57,12 @@ const isHere = (scenario: Scenario, state: GameState, resident: ResidentId): boo
 
 function close(scenario: Scenario, em: Emitter): void {
   const period = em.state.period
+  // E3-B.1: what the player perceives of each encounter this period, if they are where it happens. Absence cancels nothing.
+  for (const sc of scenario.scenes ?? []) {
+    if (sc.period !== period || !(sc.seen || sc.heard)) continue
+    if (scenario.encounters[period]?.[sc.slot]?.place !== em.state.place) continue
+    em.emit({ type: 'SceneWitnessed', scene: sc.id, seen: sc.seen, heard: sc.heard })
+  }
   for (const body of planClosing(scenario, em.state)) em.emit(body)
   // D225: the last period closes like any other, but no tenth period opens.
   if (period >= scenario.periods - 1) {

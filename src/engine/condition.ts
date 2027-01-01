@@ -6,6 +6,7 @@ import type { Condition, GameState } from './types'
  * A condition is met only by the kind of knowledge it names:
  * - evidence: a document or recording the player acquired;
  * - confirmation: a resident's word recorded through an authorised interaction (never a document);
+ * - witnessed: an encounter scene the player was present for, seen or heard, as the scene allowed;
  * - account: an answer the player heard on a topic, optionally only from given residents.
  * Having some other kind of knowledge never satisfies it.
  */
@@ -14,6 +15,7 @@ export function holds(cond: Condition, state: GameState): boolean {
   if ('any' in cond) return cond.any.some((c) => holds(c, state))
   if ('evidence' in cond) return cond.evidence.every((e) => state.evidence.includes(e))
   if ('confirmation' in cond) return cond.confirmation.every((c) => state.confirmations[c] === true)
+  if ('witnessed' in cond) return state.witnessed[`${cond.witnessed.scene}|${cond.witnessed.as}`] === true
   const { topic, from } = cond.account
   return Object.keys(state.accounts).some((k) => {
     const [t, source] = k.split('|')
@@ -22,13 +24,14 @@ export function holds(cond: Condition, state: GameState): boolean {
 }
 
 /** Every reference a condition makes, for validation. */
-export function referencesOf(cond: Condition): { evidence: string[]; confirmation: string[]; account: string[] } {
-  const out = { evidence: [] as string[], confirmation: [] as string[], account: [] as string[] }
+export function referencesOf(cond: Condition): { evidence: string[]; confirmation: string[]; account: string[]; scene: string[] } {
+  const out = { evidence: [] as string[], confirmation: [] as string[], account: [] as string[], scene: [] as string[] }
   const walk = (c: Condition): void => {
     if ('all' in c) c.all.forEach(walk)
     else if ('any' in c) c.any.forEach(walk)
     else if ('evidence' in c) out.evidence.push(...c.evidence)
     else if ('confirmation' in c) out.confirmation.push(...c.confirmation)
+    else if ('witnessed' in c) out.scene.push(c.witnessed.scene)
     else out.account.push(c.account.topic)
   }
   walk(cond)

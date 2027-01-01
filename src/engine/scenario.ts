@@ -47,7 +47,6 @@ export function validateScenario(scenario: Scenario): string[] {
 function validateInvestigation(sc: Scenario): string[] {
   const p: string[] = []
   const evidence = new Set(Object.keys(sc.evidence))
-  const facts = new Set(Object.values(sc.evidence).map((e) => e.fact))
   const need = (where: string, e: string): void => {
     if (!evidence.has(e)) p.push(`${where}: unknown evidence "${e}"`)
   }
@@ -69,18 +68,21 @@ function validateInvestigation(sc: Scenario): string[] {
     if (!c) return
     if (confirmations.has(c.id)) p.push(`duplicate confirmation "${c.id}"`)
     confirmations.add(c.id)
-    if (!facts.has(c.fact)) p.push(`confirmation "${c.id}": unknown fact "${c.fact}"`)
+    if (c.fact.trim() === '') p.push(`confirmation "${c.id}": empty fact`)
   }
   for (const a of sc.asks) {
     confirm(a.confirms)
     if (a.teaches) teaches.add(a.teaches)
   }
   for (const h of sc.helps) confirm(h.confirms)
+  const sceneIds = new Set((sc.scenes ?? []).map((s) => s.id))
+  for (const s of sc.scenes ?? []) if (!sc.encounters[s.period]?.[s.slot]) p.push(`scene "${s.id}": no encounter at period ${s.period}, slot ${s.slot}`)
   const checkCondition = (where: string, c: Condition | undefined): void => {
     if (!c) return
     const r = referencesOf(c)
     for (const e of r.evidence) need(where, e)
     for (const id of r.confirmation) if (!confirmations.has(id)) p.push(`${where}: unknown confirmation "${id}"`)
+    for (const s of r.scene) if (!sceneIds.has(s)) p.push(`${where}: unknown scene "${s}"`)
     for (const t of r.account) if (!teaches.has(t)) p.push(`${where}: no answer teaches topic "${t}"`)
   }
   for (const a of sc.asks) checkCondition(`ask "${a.answerKey}" requires`, a.requires)

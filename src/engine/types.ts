@@ -52,6 +52,8 @@ export type Condition =
   | { evidence: readonly EvidenceId[] }
   | { confirmation: readonly string[] }
   | { account: { topic: TopicId; from?: readonly ResidentId[] } }
+  /** E3-B.1 (D250). The player legitimately saw or heard an encounter scene. Ambient talk never becomes a clue; this only records what was perceived. */
+  | { witnessed: { scene: string; as: 'seen' | 'heard' } }
   | { all: readonly Condition[] }
   | { any: readonly Condition[] }
 
@@ -210,6 +212,8 @@ export interface Scenario {
   essential?: readonly EvidenceId[]
   /** E3-B. Named combined criteria over knowledge, read later (for example by the ending rules). */
   criteria?: Record<string, Condition>
+  /** E3-B.1. What can be perceived at each encounter, already resolved by the campaign: whether it can be seen and whether it can be heard. */
+  scenes?: readonly { id: string; period: number; slot: number; seen: boolean; heard: boolean }[]
 }
 
 // ------------------------------------------------------------------ state
@@ -294,6 +298,8 @@ export interface GameState {
   confirmations: Record<string, true>
   /** E3-B: answers the player heard, keyed `topic|source`. */
   accounts: Record<string, true>
+  /** E3-B.1: scenes the player perceived at closing, keyed `scene|seen` and `scene|heard`. */
+  witnessed: Record<string, true>
 }
 
 // --------------------------------------------------------------- commands
@@ -363,6 +369,7 @@ export type EventBody =
   | { type: 'RumorPlanted'; target: ResidentId; rumor: RumorId; report: Report; superseded?: ReportId[] }
   | { type: 'HelpGranted'; target: ResidentId; unlocks?: ObjectId }
   | { type: 'AccountLearned'; topic: TopicId; source: ResidentId }
+  | { type: 'SceneWitnessed'; scene: string; seen: boolean; heard: boolean }
   | { type: 'HelpRefused'; target: ResidentId; reason: 'technical-block' | 'trust' }
   | { type: 'CorrectionAccepted'; target: ResidentId; evidence: EvidenceId }
   | { type: 'CorrectionRecorded'; target: ResidentId; ruleId: string; report: Report; superseded: ReportId[] }
