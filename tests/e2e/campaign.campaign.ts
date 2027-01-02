@@ -83,6 +83,11 @@ test('a new game reaches the credits: introduction, investigation, review, decis
   await btn(page, 'Continuar').click()
   await btn(page, 'Ver a autópsia da investigação').click()
   await expect(page.getByTestId('autopsy').locator('h4')).toHaveCount(5)
+  // BUG-E5-004: the actions are the ones that were really done, not a generic spend.
+  const autopsy = page.getByTestId('autopsy')
+  await expect(autopsy).toContainText('Examinou [pt] object.o-2 e obteve [pt] evidence.ev-2 ([pt] place.p2).')
+  await expect(autopsy).toContainText('Examinou [pt] object.o-3 e obteve [pt] evidence.ev-3 ([pt] place.p3).')
+  await expect(autopsy).not.toContainText('Uma ação gasta')
 
   // Reload: the decision is read back, never repeated, and the rehearsal's save was never touched.
   const before = await stored(page, SAVE)
@@ -279,8 +284,8 @@ test('a declared rumor is offered with what is said and its cost, costs one acti
   const all = page.getByTestId('rumor-offer')
   await expect(all).toHaveCount(2) // two residents here, one declared rumor each
   const offer = all.first()
-  await expect(offer).toContainText('Você diria: [pt] rum.rx1') // the content is shown before the action
-  await expect(offer.getByRole('button')).toContainText('· 1 ação') // and so is the cost
+  // the content and the cost are in the button itself, so they are read before the action, also by a screen reader
+  await expect(offer.getByRole('button')).toHaveAccessibleName(/^Dizer a \[pt\] resident\.r1: “\[pt\] rum\.rx1” · 1 ação/)
   expect(await budget(page)).toBe(2)
   await offer.getByRole('button').dblclick() // a double click is one action
   await expect(page.getByText('Você disse isso a [pt] resident.r1.')).toBeVisible()
@@ -291,4 +296,18 @@ test('a declared rumor is offered with what is said and its cost, costs one acti
   await btn(page, 'Continuar').click()
   expect(await budget(page)).toBe(1)
   expect(await batches(page)).toBe(n)
+})
+
+test('BUG-E5-003 and UX-E5-001: notebook entries carry when and where, and each person\'s buttons name the person', async ({ page }) => {
+  await newGame(page)
+  const greets = await page.getByRole('button', { name: /^Cumprimentar/ }).evaluateAll((els) => els.map((e) => (e.textContent ?? '').replace(/\s+/g, ' ').trim()))
+  expect(greets.length).toBe(2)
+  expect(new Set(greets).size).toBe(2) // the same gesture toward two people is told apart
+  await btn(page, /^\[pt\] dlg\.t1\.question · 1 ação/).click()
+  await expect(page.getByText('[pt] dlg.t1.answer')).toBeVisible()
+  await page.getByRole('tab', { name: 'Caderno' }).click()
+  const options = await page.locator('#rel-a option').allTextContents()
+  expect(options.some((o) => o.includes('[pt] resident.r1 — [pt] dlg.t1.question (Segunda-feira, manhã · [pt] place.p1)'))).toBe(true)
+  expect(new Set(options).size).toBe(options.length)
+  await expect(page.getByTestId('notebook')).toContainText('(Segunda-feira, manhã · [pt] place.p1)')
 })

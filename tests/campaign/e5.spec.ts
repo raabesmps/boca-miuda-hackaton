@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // B3 E5. The interface's pure parts on synthetic data: what a command lets the player read, and a campaign's own save.
 import { describe, expect, it } from 'vitest'
-import { campaignKeys, composeCampaign, feedFor, offeredRumors, selectAuthorized, validateCampaign, type Allowlist, type CampaignPackage } from '../../src/campaign'
+import { buildAutopsy, campaignKeys, composeCampaign, describeRefs, feedFor, offeredRumors, type NotebookView, selectAuthorized, validateCampaign, type Allowlist, type CampaignPackage } from '../../src/campaign'
 import { createEngine } from '../../src/engine'
 import { MemoryStore, SaveSession, LEGACY_SAVE_KEY, SAVE_KEY, encodeSave } from '../../src/persistence/save'
 // @ts-expect-error plain ESM fixture without types
@@ -123,5 +123,81 @@ describe('BUG-E5-002: starting a declared rumor', () => {
     const bad = structuredClone(campaignPackage) as CampaignPackage
     ;(bad.modules.interactions as { rumorOffers: Record<string, unknown> }).rumorOffers = { nope: { statement: 'rum.rx1' } }
     expect(() => composeCampaign(selectAuthorized(bad, authorization as Allowlist))).toThrow()
+  })
+})
+
+describe('BUG-E5-004: the autopsy rebuilds the actions that were really done', () => {
+  const fm = campaign.modules.finale!
+  const finished = () => {
+    const w = play()
+    const ok = (b: Record<string, unknown>) => {
+      const r = w.send(b)
+      if (r.status !== 'applied') throw new Error(`${String(b['kind'])} not applied`)
+    }
+    ok({ kind: 'ask', target: 'r1', topic: 't1' }) // period 0, p1
+    ok({ kind: 'present', target: 'r2', evidence: 'ev-1' }) // closes the period
+    ok({ kind: 'travel', place: 'p2' })
+    ok({ kind: 'examine', object: 'o-2' })
+    ok({ kind: 'plantRumor', target: 'r2', rumor: 'rx-1' })
+    for (let i = 0; i < 4 && w.e.state.final === undefined; i++) {
+      if (w.send({ kind: 'suspend' }).status === 'applied') break
+      w.send({ kind: 'endPeriod', confirmation: w.e.quoteEndPeriod() })
+    }
+    expect(w.e.state.final).toBeDefined()
+    return w
+  }
+  it('says what each action was, to whom, about what and where, instead of a generic spend', () => {
+    const w = finished()
+    const items = buildAutopsy(fm, w.e.log, w.e.state, campaign.scenario.startPlace)!.sections[0]!.items
+    expect(items.map((i) => ({ act: i.detail?.['act'], who: i.who, place: i.place }))).toEqual([
+      { act: 'ask', who: ['r1'], place: 'p1' },
+      { act: 'present', who: ['r2'], place: 'p1' },
+      { act: 'examine', who: undefined, place: 'p2' },
+      { act: 'rumor', who: ['r2'], place: 'p2' },
+    ])
+    expect(items[1]!.detail).toMatchObject({ evidence: 'ev-1' })
+    expect(items[2]!.detail).toMatchObject({ evidence: 'ev-2', object: 'o-2' })
+    expect(items[0]!.detail).toMatchObject({ answerKey: 'dlg.t1.answer' })
+    expect(JSON.stringify(items)).not.toContain('"act":"unknown"')
+  })
+  it('an old log without the new event still reads, as an unspecified action, and the engine replays it', () => {
+    const w = finished()
+    let seq = 0
+    const stripped = w.e.log.map((b) => ({ ...b, events: b.events.filter((e) => e.type !== 'EvidencePresented').map((e) => ({ ...e, seq: ++seq })) }))
+    const re = createEngine(campaign.scenario, stripped)
+    const items = buildAutopsy(fm, stripped, re.state)!.sections[0]!.items
+    expect(items).toHaveLength(4)
+    expect(items.some((i) => i.detail?.['act'] === 'unknown')).toBe(true)
+  })
+})
+
+describe('BUG-E5-003: notebook entries about the same person or place can be told apart', () => {
+  it('gives two answers of one person, two scenes at one place and two confirmations distinct labels', () => {
+    const texts: Record<string, string> = {
+      'resident.r1': 'R1', 'resident.r2': 'R2', 'place.p1': 'P1', 'dlg.a.question': 'Q one', 'dlg.b.question': 'Q two',
+      'dlg.a.answer': 'A one', 'dlg.b.answer': 'A two', 'sc.1': 'first line', 'sc.2': 'second line', 'c.1': 'word one', 'c.2': 'word two',
+    }
+    const view = {
+      evidence: [],
+      answers: [
+        { id: 'a1', source: 'r1', topic: 'a', answerKey: 'dlg.a.answer', period: 0, place: 'p1' },
+        { id: 'a2', source: 'r1', topic: 'b', answerKey: 'dlg.b.answer', period: 0, place: 'p1' },
+      ],
+      confirmations: [
+        { id: 'c1', fact: 'f', source: 'r2', period: 0, answerKey: 'c.1' },
+        { id: 'c2', fact: 'g', source: 'r2', period: 1, answerKey: 'c.2' },
+      ],
+      scenes: [
+        { id: 's1', period: 0, slot: 0, place: 'p1', seen: true, heard: true, identified: false, lines: [{ key: 'sc.1' }] },
+        { id: 's2', period: 3, slot: 0, place: 'p1', seen: true, heard: true, identified: true, participants: ['r1', 'r2'] as const, lines: [{ key: 'sc.2' }] },
+      ],
+      notes: [],
+      relations: [],
+    } as unknown as NotebookView
+    const out = describeRefs({ view, texts, when: (p) => `day${Math.floor(p / 3)}.${p % 3}`, words: { account: 'Account', confirmation: 'Word', scene: 'Scene' } })
+    const shown = out.map((d) => (d.context ? `${d.label} (${d.context})` : d.label))
+    expect(new Set(shown).size).toBe(shown.length)
+    expect(shown).toContain('P1 — Scene (day0.0 · first line)')
+    expect(shown).toContain('P1 — Scene (day1.0 · R1 · R2 · second line)')
   })
 })

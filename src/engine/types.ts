@@ -411,6 +411,8 @@ export type EventBody =
   | { type: 'EvidenceAcquired'; evidence: EvidenceId; object: ObjectId }
   | { type: 'EvidenceGranted'; grant: string; evidence: EvidenceId }
   | { type: 'ConfirmationRecorded'; id: string; fact: FactId; source: ResidentId }
+  /** BUG-E5-004. Records that the evidence was shown, so that what was actually done can be read back. No effect of its own. */
+  | { type: 'EvidencePresented'; target: ResidentId; evidence: EvidenceId }
   | { type: 'FactProven'; resident: ResidentId; fact: FactId; evidence: EvidenceId }
   | { type: 'TrustChanged'; resident: ResidentId; delta: number; value: number; reason: 'proven-fact' | 'lie-disproved' }
   | { type: 'LiePenalised'; resident: ResidentId; rumor: RumorId; reportId: ReportId }

@@ -216,6 +216,7 @@ export function decide(scenario: Scenario, state: GameState, cmd: Command): Deci
       if (bad) return bad
       if (!state.evidence.includes(cmd.evidence)) return reject('MISSING_EVIDENCE')
       if (trustOf(cmd.target) <= TRUST_MIN) return reject('TRUST_TOO_LOW')
+      em.emit({ type: 'EvidencePresented', target: cmd.target, evidence: cmd.evidence })
       proveFact(scenario, em, cmd.target, cmd.evidence)
       // A planted lie, explicitly attributed to the player, is disproved by independent proof.
       for (const held of knowledgeOf(state, cmd.target).beliefs) {

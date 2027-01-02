@@ -111,6 +111,8 @@ export function evolve(state: GameState, ev: GameEvent): GameState {
         place: s.place,
       })
       break
+    case 'EvidencePresented':
+      break // a record of what was done; it changes nothing
     case 'HelpGranted':
       if (ev.unlocks !== undefined) s.unlocked.push(ev.unlocks)
       break

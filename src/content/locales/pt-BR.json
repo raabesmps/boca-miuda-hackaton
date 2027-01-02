@@ -206,8 +206,7 @@
     "nothingToExamine": "Nada novo para examinar aqui.",
     "justNow": "Agora",
     "helpGranted": "{who} aceitou ajudar.",
-    "rumorSay": "Você diria:",
-    "rumorTell": "Dizer a {who}",
+    "rumorTell": "Dizer a {who}: “{what}”",
     "rumorTold": "Você disse isso a {who}.",
     "refused": "{who} recusou.",
     "gotEvidence": "Você obteve: {evidence}.",
@@ -273,7 +272,18 @@
       "helpRefused": "{who} recusou ajudar.",
       "correction": "{who} aceitou uma correção.",
       "lie": "Uma mentira levada a {who} foi desmentida.",
-      "confirmation": "Uma confirmação de {who}."
+      "confirmation": "Uma confirmação de {who}.",
+      "act": {
+        "ask": "Perguntou a {who}: {what} ({place}).",
+        "askBare": "Fez uma pergunta a {who} ({place}).",
+        "examine": "Examinou {object} e obteve {evidence} ({place}).",
+        "present": "Mostrou {evidence} a {who} ({place}).",
+        "helpOk": "Pediu ajuda a {who}, que aceitou ({place}).",
+        "helpNo": "Pediu ajuda a {who}, que recusou ({place}).",
+        "correct": "Fez uma correção a {who} ({place}).",
+        "rumor": "Disse a {who}: {what} ({place}).",
+        "rumorBare": "Levou um relato a {who} ({place})."
+      }
     },
     "opening": "Abertura",
     "pressPlay": "Apertar o botão de reprodução",

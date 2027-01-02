@@ -358,3 +358,68 @@ export function presentNotebook(input: PresentInput, presentation: Record<Eviden
   const all = [evidence, accounts, observations, confirmations, hypotheses, people]
   return sections.map((title, i) => ({ title: say(title), items: all[i] ?? [] }))
 }
+
+export interface DescribedRef {
+  ref: EntryRef
+  /** What it is, in the player's words: who, about what, or where. */
+  label: string
+  /** When and where it happened, and a short quote of what it holds, so that two entries about the same person or place differ. */
+  context: string
+}
+export interface DescribeInput {
+  view: NotebookView
+  /** The catalogue of the language being shown. */
+  texts: Record<string, string>
+  /** "Monday, morning" for a period, in the language shown. */
+  when: (period: number) => string
+  /** The word for each kind of entry that has no name of its own. */
+  words: { account: string; confirmation: string; scene: string }
+}
+
+const EXCERPT = 48
+const excerpt = (s: string): string => {
+  const one = s.replace(/\s+/g, ' ').trim()
+  return one.length <= EXCERPT ? one : `${one.slice(0, EXCERPT).trimEnd()}…`
+}
+
+/**
+ * BUG-E5-003. The entries a note or a relation can be about, each with the factual context that tells it apart from
+ * the others of the same person or place: when it happened, where, and a short quote. Only what the log and the
+ * player's own records say; nothing is judged or ranked.
+ */
+export function describeRefs(input: DescribeInput): DescribedRef[] {
+  const { view, texts: t, when, words } = input
+  const say = (key: string | undefined): string => (key !== undefined && key in t ? (t[key] as string) : '')
+  const name = (r: string): string => say(`resident.${r}`)
+  const place = (p: string): string => say(`place.${p}`)
+  const join = (...parts: string[]): string => parts.filter((x) => x !== '').join(' · ')
+  return [
+    ...view.evidence.map((e) => ({
+      ref: { kind: 'evidence', id: e.id } as EntryRef,
+      label: say(`evidence.${e.id}`),
+      context: e.acquired.how === 'initial' ? '' : join(when(e.acquired.period), place(e.acquired.place)),
+    })),
+    ...view.answers.map((a) => {
+      const q = say(a.answerKey.replace(/\.answer$/, '.question'))
+      return {
+        ref: { kind: 'answer', id: a.id } as EntryRef,
+        label: `${name(a.source)} — ${q ? excerpt(q) : words.account}`,
+        context: join(when(a.period), place(a.place), q ? '' : excerpt(say(a.answerKey))),
+      }
+    }),
+    ...view.confirmations.map((c) => ({
+      ref: { kind: 'confirmation', id: c.id } as EntryRef,
+      label: `${name(c.source)} — ${words.confirmation}`,
+      context: join(when(c.period), excerpt(say(c.answerKey))),
+    })),
+    ...view.scenes.map((s) => {
+      const first = (s.lines ?? []).map((l) => say(l.key)).find((x) => x !== '') ?? ''
+      const who = s.identified && s.participants ? s.participants.map(name).join(' · ') : ''
+      return {
+        ref: { kind: 'scene', id: s.id } as EntryRef,
+        label: `${place(s.place)} — ${words.scene}`,
+        context: join(when(s.period), who, excerpt(first)),
+      }
+    }),
+  ]
+}

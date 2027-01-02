@@ -136,26 +136,25 @@ const sceneText = (id: string) => {
       <li v-for="r in residentsHere" :key="r">
         <strong>{{ tx(`resident.${r}`) }}</strong>
         <div class="row">
-          <button type="button" @click="greet(r)">{{ t('camp.greet') }} · {{ t('camp.free') }}</button>
+          <button type="button" @click="greet(r)">{{ t('camp.greet') }} · {{ t('camp.free') }}<span class="sr-only"> — {{ tx(`resident.${r}`) }}</span></button>
           <template v-for="a in asks.filter((x) => x.target === r)" :key="a.topic">
             <button type="button" :disabled="!canAct || !!a.blocked" @click="act($event, { kind: 'ask', target: a.target, topic: a.topic })">
-              {{ a.label }} · {{ cost(1) }}
+              {{ a.label }} · {{ cost(1) }}<span class="sr-only"> — {{ tx(`resident.${r}`) }}</span>
             </button>
             <span v-if="a.blocked" class="muted">{{ a.blocked }}</span>
           </template>
           <button type="button" :disabled="!canAct || !evidenceId" @click="act($event, { kind: 'present', target: r, evidence: evidenceId })">
-            {{ t('camp.present', { evidence: tx(`evidence.${evidenceId}`) }) }} · {{ cost(1) }}
+            {{ t('camp.present', { evidence: tx(`evidence.${evidenceId}`) }) }} · {{ cost(1) }}<span class="sr-only"> — {{ tx(`resident.${r}`) }}</span>
           </button>
           <button v-if="view.actions.helpFrom.includes(r)" type="button" :disabled="!canAct || !evidenceId" @click="act($event, { kind: 'requestHelp', target: r, evidence: evidenceId })">
-            {{ t('camp.help', { evidence: tx(`evidence.${evidenceId}`) }) }} · {{ cost(1) }}
+            {{ t('camp.help', { evidence: tx(`evidence.${evidenceId}`) }) }} · {{ cost(1) }}<span class="sr-only"> — {{ tx(`resident.${r}`) }}</span>
           </button>
           <button v-for="c in corrections.filter((x) => x.target === r)" :key="c.id" type="button" :disabled="!canAct" @click="act($event, { kind: 'correct', target: c.target, evidence: c.evidence })">
-            {{ c.label }} · {{ cost(1) }}
+            {{ c.label }} · {{ cost(1) }}<span class="sr-only"> — {{ tx(`resident.${r}`) }}</span>
           </button>
           <div v-for="o in rumors.filter((x) => x.target === r)" :key="o.rumor" class="rumor-offer" data-testid="rumor-offer">
-            <p class="muted">{{ t('camp.rumorSay') }} {{ tx(o.statement) }}</p>
             <button type="button" :disabled="!canAct" @click="act($event, { kind: 'plantRumor', target: o.target, rumor: o.rumor })">
-              {{ t('camp.rumorTell', { who: tx(`resident.${r}`) }) }} · {{ cost(1) }}
+              {{ t('camp.rumorTell', { who: tx(`resident.${r}`), what: tx(o.statement) }) }} · {{ cost(1) }}
             </button>
           </div>
         </div>
@@ -163,9 +162,9 @@ const sceneText = (id: string) => {
       <li v-for="f in presence.ambient" :key="f">
         <strong>{{ tx(`resident.${f}`) }}</strong>
         <div class="row">
-          <button v-if="figureActions(f).length === 0" type="button" @click="figure(f)">{{ t('camp.talk') }} · {{ t('camp.free') }}</button>
+          <button v-if="figureActions(f).length === 0" type="button" @click="figure(f)">{{ t('camp.talk') }} · {{ t('camp.free') }}<span class="sr-only"> — {{ tx(`resident.${f}`) }}</span></button>
           <button v-for="[name, key] in figureActions(f)" :key="name" type="button" @click="gesture(f, name, key)">
-            {{ tx(`ambient.label.${name}`) }} · {{ t('camp.free') }}
+            {{ tx(`ambient.label.${name}`) }} · {{ t('camp.free') }}<span class="sr-only"> — {{ tx(`resident.${f}`) }}</span>
           </button>
         </div>
       </li>

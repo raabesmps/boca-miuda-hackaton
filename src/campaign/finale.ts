@@ -65,7 +65,7 @@ export interface Autopsy {
  * sources that were omitted and the real consequences. It never shows what the player did not reach, a grade, a count of
  * right answers or a judgement. Only after the final decision; reading it changes nothing.
  */
-export function buildAutopsy(f: FinaleModule, batches: readonly Batch[], state: GameState): Autopsy | null {
+export function buildAutopsy(f: FinaleModule, batches: readonly Batch[], state: GameState, startPlace?: string): Autopsy | null {
   if (!state.final) return null
   const actions: AutopsyItem[] = []
   const paths: AutopsyItem[] = []
@@ -74,13 +74,59 @@ export function buildAutopsy(f: FinaleModule, batches: readonly Batch[], state: 
   let period = 0
   const seen: GameEvent[] = []
   for (const b of batches) for (const e of b.events) seen.push(e)
+  // BUG-E5-004. What each action really was, read from the events of its own batch, which come before its ActionSpent.
+  let act: AutopsyItem['detail'] | null = null
+  let actWho: ResidentId[] | undefined
+  let place = startPlace
+  let lastBatch = -1
+  const batchOf = new Map<GameEvent, number>()
+  batches.forEach((b, i) => b.events.forEach((e) => batchOf.set(e, i)))
   for (const e of seen) {
+    const bi = batchOf.get(e) ?? -1
+    if (bi !== lastBatch) {
+      lastBatch = bi
+      act = null
+      actWho = undefined
+    }
+    switch (e.type) {
+      case 'Traveled':
+        place = e.place
+        break
+      case 'QuestionAnswered':
+        act = { act: 'ask', answerKey: e.answerKey }
+        actWho = [e.target]
+        break
+      case 'EvidenceAcquired':
+        act = { act: 'examine', evidence: e.evidence, object: e.object }
+        break
+      case 'EvidencePresented':
+        act = { act: 'present', evidence: e.evidence }
+        actWho = [e.target]
+        break
+      case 'HelpGranted':
+        act = { act: 'help', granted: true }
+        actWho = [e.target]
+        break
+      case 'HelpRefused':
+        act = { act: 'help', granted: false }
+        actWho = [e.target]
+        break
+      case 'CorrectionAccepted':
+      case 'CorrectionRecorded':
+        act = { act: 'correct' }
+        actWho = [e.target]
+        break
+      case 'RumorPlanted':
+        act = { act: 'rumor', rumor: e.rumor }
+        actWho = [e.target]
+        break
+    }
     switch (e.type) {
       case 'PeriodOpened':
         period = e.period
         break
       case 'ActionSpent':
-        if (e.reason === 'action') actions.push({ kind: 'action', period, detail: { cost: e.cost } })
+        if (e.reason === 'action') actions.push({ kind: 'action', period, ...(place !== undefined ? { place } : {}), ...(actWho ? { who: actWho } : {}), detail: { cost: e.cost, ...(act ?? { act: 'unknown' }) } })
         break
       case 'ReportSeeded':
         paths.push({ kind: 'origin', period, who: [e.holder] })

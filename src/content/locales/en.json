@@ -206,8 +206,7 @@
     "nothingToExamine": "Nothing new to examine here.",
     "justNow": "Just now",
     "helpGranted": "{who} agreed to help.",
-    "rumorSay": "You would say:",
-    "rumorTell": "Say it to {who}",
+    "rumorTell": "Say to {who}: “{what}”",
     "rumorTold": "You said this to {who}.",
     "refused": "{who} refused.",
     "gotEvidence": "You obtained: {evidence}.",
@@ -273,7 +272,18 @@
       "helpRefused": "{who} refused to help.",
       "correction": "{who} accepted a correction.",
       "lie": "A lie taken to {who} was disproved.",
-      "confirmation": "A confirmation from {who}."
+      "confirmation": "A confirmation from {who}.",
+      "act": {
+        "ask": "Asked {who}: {what} ({place}).",
+        "askBare": "Asked {who} a question ({place}).",
+        "examine": "Examined {object} and obtained {evidence} ({place}).",
+        "present": "Showed {evidence} to {who} ({place}).",
+        "helpOk": "Asked {who} for help, and they agreed ({place}).",
+        "helpNo": "Asked {who} for help, and they refused ({place}).",
+        "correct": "Made a correction to {who} ({place}).",
+        "rumor": "Told {who}: {what} ({place}).",
+        "rumorBare": "Took a report to {who} ({place})."
+      }
     },
     "opening": "Opening",
     "pressPlay": "Press the play button",

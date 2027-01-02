@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { presentNotebook, RELATION_CATEGORIES, type EntryRef, type RelationCategory } from '../../campaign'
+import { describeRefs, presentNotebook, RELATION_CATEGORIES, type EntryRef, type RelationCategory } from '../../campaign'
 import type { CampaignSession } from './useCampaign'
 import { useTx } from './texts'
 
@@ -25,17 +25,15 @@ const sections = computed(() => {
   )
 })
 
-/** What a note or a relation can be about: only what the player holds. */
-const refs = computed(() => {
-  const v = props.s.nbView.value
-  const name = (r: string) => tx(`resident.${r}`)
-  return [
-    ...v.evidence.map((e) => ({ ref: { kind: 'evidence', id: e.id } as EntryRef, label: tx(`evidence.${e.id}`) })),
-    ...v.answers.map((a) => ({ ref: { kind: 'answer', id: a.id } as EntryRef, label: `${name(a.source)} — ${tx(a.answerKey.replace(/\.answer$/, '.question')) || t('camp.account')}` })),
-    ...v.confirmations.map((c) => ({ ref: { kind: 'confirmation', id: c.id } as EntryRef, label: `${name(c.source)} — ${t('camp.confirmationLabel')}` })),
-    ...v.scenes.map((s) => ({ ref: { kind: 'scene', id: s.id } as EntryRef, label: `${tx(`place.${s.place}`)} — ${t('camp.sceneLabel')}` })),
-  ]
-})
+/** What a note or a relation can be about: only what the player holds, told apart by when, where and a short quote (BUG-E5-003). */
+const texts = computed(() => ({ ...props.s.campaign.texts['pt-BR'], ...(props.s.campaign.texts[locale.value as 'pt-BR' | 'en'] ?? {}) }))
+const when = (p: number): string => `${t(`camp.day.${Math.floor(p / 3)}`)}, ${t(`camp.part.${p % 3}`)}`
+const described = computed(() =>
+  describeRefs({ view: props.s.nbView.value, texts: texts.value, when, words: { account: t('camp.account'), confirmation: t('camp.confirmationLabel'), scene: t('camp.sceneLabel') } }),
+)
+const refs = computed(() => described.value.map((d) => ({ ref: d.ref, label: d.context ? `${d.label} (${d.context})` : d.label })))
+/** The same context, for the entries listed above. */
+const contextOf = (r: EntryRef): string => described.value.find((x) => x.ref.kind === r.kind && x.ref.id === r.id)?.context ?? ''
 const key = (r: EntryRef) => `${r.kind}:${r.id}`
 const parse = (k: string): EntryRef => {
   const [kind, ...rest] = k.split(':')
@@ -73,6 +71,7 @@ const errorText = computed(() => (props.s.notebookError.value ? t(`camp.nbError.
       <ul v-else>
         <li v-for="(it, j) in sec.items" :key="j">
           <strong v-if="it.heading">{{ it.heading }}</strong>
+          <span v-if="contextOf(it.ref)" class="muted"> ({{ contextOf(it.ref) }})</span>
           <p v-for="(b, k) in it.body" :key="k" class="line">{{ b }}</p>
         </li>
       </ul>

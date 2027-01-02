@@ -30,12 +30,35 @@ const next = () => to(order[Math.min(order.indexOf(step.value) + 1, order.length
 const showAutopsy = ref(false)
 const autopsy = computed(() => {
   void props.s.tick.value
-  return buildAutopsy(f, props.s.engine.log, props.s.engine.state)
+  return buildAutopsy(f, props.s.engine.log, props.s.engine.state, props.s.campaign.scenario.startPlace)
 })
 const name = (r?: string[]) => (r ?? []).map((x) => tx(`resident.${x}`)).join(' → ')
 function line(i: AutopsyItem): string {
   const text = body(i)
   return i.period === undefined ? text : `${t(`camp.day.${Math.floor(i.period / 3)}`)}, ${t(`camp.part.${i.period % 3}`)}: ${text}`
+}
+function actionLine(i: AutopsyItem, who: string, place: string): string {
+  const d = i.detail ?? {}
+  const ev = (id: unknown) => tx(`evidence.${id}`)
+  const q = (key: unknown) => tx(String(key).replace(/\.answer$/, '.question'))
+  switch (d['act']) {
+    case 'ask':
+      return q(d['answerKey']) ? t('camp.autopsy.act.ask', { who, place, what: q(d['answerKey']) }) : t('camp.autopsy.act.askBare', { who, place })
+    case 'examine':
+      return t('camp.autopsy.act.examine', { object: tx(`object.${d['object']}`), evidence: ev(d['evidence']), place })
+    case 'present':
+      return t('camp.autopsy.act.present', { who, evidence: ev(d['evidence']), place })
+    case 'help':
+      return t(d['granted'] ? 'camp.autopsy.act.helpOk' : 'camp.autopsy.act.helpNo', { who, place })
+    case 'correct':
+      return t('camp.autopsy.act.correct', { who, place })
+    case 'rumor': {
+      const said = tx(props.s.campaign.modules.interactions.rumorOffers?.[String(d['rumor'])]?.statement)
+      return said ? t('camp.autopsy.act.rumor', { who, place, what: said }) : t('camp.autopsy.act.rumorBare', { who, place })
+    }
+    default:
+      return t('camp.autopsy.action', { period: i.period ?? 0 })
+  }
 }
 function body(i: AutopsyItem): string {
   const d = i.detail ?? {}
@@ -43,7 +66,7 @@ function body(i: AutopsyItem): string {
   const place = i.place ? tx(`place.${i.place}`) : ''
   switch (i.kind) {
     case 'action':
-      return t('camp.autopsy.action', { period: i.period ?? 0 })
+      return actionLine(i, who, place)
     case 'origin':
       return t('camp.autopsy.origin', { who })
     case 'planted':
