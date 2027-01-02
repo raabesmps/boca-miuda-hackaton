@@ -97,6 +97,20 @@ export function validateCampaign(pkg: CampaignPackage): string[] {
   const correctionIds = new Set((ix.corrections ?? []).map((c) => c.id))
   for (const id of Object.keys(ix.retractions ?? {})) if (!correctionIds.has(id)) p.push(`retraction: unknown correction "${id}"`)
 
+  if (m.finale) {
+    const f = m.finale
+    const ids = new Set(endings.endings.map((e) => e.id))
+    for (const r of f.rules.resolutions) {
+      if (!ids.has(r.ending)) p.push(`finale: resolution "${r.variant}" names unknown ending "${r.ending}"`)
+      if (!(r.variant in f.epilogues.central)) p.push(`finale: no central epilogue for variant "${r.variant}"`)
+    }
+    for (const e of f.epilogues.individual) {
+      const last = e.variants.at(-1)
+      if (!last || !('all' in last.when && last.when.all.length === 0)) p.push(`finale: epilogue of "${e.person}" has no final default`)
+    }
+    for (const a of f.rules.authors) if (!(a in f.pronouncement.author)) p.push(`finale: no pronouncement text for author "${a}"`)
+    if (!('none' in f.pronouncement.author)) p.push('finale: no pronouncement text for naming nobody')
+  }
   for (const d of dupes(endings.endings.map((e) => e.id))) p.push(`duplicate ending "${d}"`)
   for (const d of dupes(endings.endings.map((e) => String(e.priority)))) p.push(`two endings share priority ${d}`)
   if (endings.endings.length === 0) p.push('endings: none declared')
@@ -117,6 +131,7 @@ export function validateCampaign(pkg: CampaignPackage): string[] {
     ...(m.routines?.entries ?? []).flatMap((e) => [e.headline, e.text]),
     ...(m.routines?.footer ? [m.routines.footer] : []),
     ...(m.notebook ? [...m.notebook.sections, ...m.notebook.relations] : []),
+    ...finaleKeys(m),
     ...residents.ids.map(textKeys.resident),
     ...[...evidenceIds].map(textKeys.evidence),
     ...[...objectIds].map(textKeys.object),
@@ -135,6 +150,34 @@ export function validateCampaign(pkg: CampaignPackage): string[] {
     for (const [k, v] of Object.entries(table)) if (typeof v !== 'string' || v.trim() === '') p.push(`texts[${loc}]: key "${k}" is empty`)
   }
   return p
+}
+
+/** E4. Every text key the closing needs, for the both-languages check. */
+function finaleKeys(m: CampaignModules): string[] {
+  const f = m.finale
+  if (!f) return []
+  const p = f.pronouncement
+  return [
+    p.opening,
+    p.truth,
+    ...Object.values(p.author),
+    ...Object.values(p.destination),
+    ...Object.values(p.originals),
+    ...f.confirmation.announce.lines,
+    f.confirmation.announce.button,
+    ...f.confirmation.suspend.lines,
+    f.confirmation.suspend.button,
+    f.confirmation.back,
+    ...Object.values(f.epilogues.central),
+    f.epilogues.closing.title,
+    f.epilogues.closing.key,
+    ...f.epilogues.individual.flatMap((e) => [e.title, ...e.variants.map((v) => v.key)]),
+    f.credits.key,
+    f.postCredits.key,
+    f.autopsy.title,
+    f.autopsy.intro,
+    ...f.autopsy.sections,
+  ]
 }
 
 /** E3-B.1. What the player perceives at each declared scene when present at its place, resolved once from the agenda. Ids match the notebook's scene ids. */
@@ -182,6 +225,7 @@ export function composeCampaign(pkg: CampaignPackage): Campaign {
     ...(m.interactions.corrections && { corrections: m.interactions.corrections }),
     ...(m.interactions.criteria && { criteria: m.interactions.criteria }),
     ...(m.perception && { scenes: perceivableScenes(m) }),
+    ...(m.finale && { finale: m.finale.rules }),
     ...(m.evidence.grants && { grants: m.evidence.grants }),
     ...(m.evidence.essential && { essential: m.evidence.essential }),
   }

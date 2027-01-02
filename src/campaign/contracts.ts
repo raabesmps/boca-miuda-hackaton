@@ -11,6 +11,7 @@ import type {
   EncounterSlot,
   EvidenceId,
   EvidenceRule,
+  FinaleRules,
   Grant,
   HelpRule,
   Interpretation,
@@ -164,6 +165,41 @@ export interface NotebookModule {
   relations: readonly string[]
 }
 
+/**
+ * E4 (D255-D264). The closing announcement, its resolution and what follows. Rules are declarative data; every
+ * player-facing string is a text key. Nothing here creates an ending beyond the identities in `endings`.
+ */
+export interface FinaleModule {
+  rules: FinaleRules
+  /** D257. The five blocks: two fixed, then one choice each for author, destination and originals. */
+  pronouncement: {
+    opening: string
+    truth: string
+    author: Record<string, string>
+    destination: { preserve: string; disclose: string }
+    originals: { transmit: string; hold: string }
+  }
+  /** D258. Confirmation and suspension. Going back to the review has no consequence. */
+  confirmation: {
+    announce: { lines: readonly string[]; button: string }
+    suspend: { lines: readonly string[]; button: string }
+    back: string
+  }
+  epilogues: {
+    /** D259-D260. One text per resolution variant, by the variant's name. */
+    central: Record<string, string>
+    /** D261-D262. Independent of the ending; the first variant whose condition holds is shown, the last always holds. */
+    individual: readonly { person: string; title: string; variants: readonly { id: string; when: Condition; key: string }[] }[]
+    /** D263. Everyone sees it. */
+    closing: { title: string; key: string }
+  }
+  /** D263. Preliminary credits may be skipped without skipping the post-credits scene. */
+  credits: { key: string }
+  postCredits: { key: string }
+  /** D264. Optional, read only, after the final decision. */
+  autopsy: { title: string; intro: string; sections: readonly [string, string, string, string, string] }
+}
+
 export interface CampaignModules {
   timeline: TimelineModule
   places: PlacesModule
@@ -177,9 +213,10 @@ export interface CampaignModules {
   availability?: AvailabilityModule
   routines?: RoutinesModule
   notebook?: NotebookModule
+  finale?: FinaleModule
 }
 export type CampaignModuleName = keyof CampaignModules
-export const OPTIONAL_MODULE_NAMES: readonly CampaignModuleName[] = ['ambient', 'perception', 'availability', 'routines', 'notebook']
+export const OPTIONAL_MODULE_NAMES: readonly CampaignModuleName[] = ['ambient', 'perception', 'availability', 'routines', 'notebook', 'finale']
 /** Required modules. */
 export const MODULE_NAMES: readonly CampaignModuleName[] = [
   'timeline',

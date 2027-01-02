@@ -11,3 +11,4 @@ export { presenceAt, perceive, availability, publicRoutine, dayPart, greetingKey
 export type { Perceived, PerceptionReason, Interaction, Availability, AvailabilityQuery, PresenceAt } from './presence'
 export * from './notebook'
 export * from './investigation'
+export * from './finale'
