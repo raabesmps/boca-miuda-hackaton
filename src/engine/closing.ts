@@ -120,6 +120,12 @@ export function planClosing(scenario: Scenario, snap: GameState): EventBody[] {
       version: pick.report.version + 1,
     }
     nextId += 1
+    const superseded = pick.report.correction
+      ? (() => {
+          const rule = scenario.corrections?.find((c) => c.id === pick.report.correction?.ruleId)
+          return rule ? coveredBy(snap, pick.listener, rule).map((h) => h.reportId) : []
+        })()
+      : supersededOnArrival(scenario, snap, pick.listener, report)
     out.push({
       type: 'ReportTransmitted',
       period: snap.period,
@@ -130,15 +136,7 @@ export function planClosing(scenario: Scenario, snap: GameState): EventBody[] {
       listener: pick.listener,
       claimedOrigin,
       changeReason: omits && pick.held.claimedOrigin !== null ? 'origin-omitted' : 'none',
-      ...(() => {
-        const superseded = pick.report.correction
-          ? (() => {
-              const rule = scenario.corrections?.find((c) => c.id === pick.report.correction?.ruleId)
-              return rule ? coveredBy(snap, pick.listener, rule).map((h) => h.reportId) : []
-            })()
-          : supersededOnArrival(scenario, snap, pick.listener, report)
-        return superseded.length > 0 ? { superseded } : {}
-      })(),
+      ...(superseded.length > 0 ? { superseded } : {}),
     })
     // An accusation attributed to the player blocks technical help locally.
     // Hidden provenance never does: only a claimed origin that reached the listener.
@@ -149,6 +147,8 @@ export function planClosing(scenario: Scenario, snap: GameState): EventBody[] {
         report.subject === pick.listener &&
         report.kind !== 'correction' &&
         claimedOrigin === PLAYER &&
+        // BUG-E6-001: a copy that arrives already superseded is history, not a current claim, and blocks nothing.
+        !superseded.includes(report.id) &&
         !snap.blocks[pick.listener]
       ) {
         out.push({ type: 'TechnicalBlockSet', resident: pick.listener })
