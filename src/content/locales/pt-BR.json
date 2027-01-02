@@ -159,9 +159,7 @@
     "resume": "Partida em andamento: {day}, {part}, {place}. Ações restantes: {n}.",
     "resumeReview": "Partida em andamento: a investigação foi encerrada e a revisão final está aberta.",
     "resumeEnded": "Campanha encerrada. Você pode rever o desfecho, os epílogos e a autópsia.",
-    "intro": "Introdução",
     "howTo": "Como jogar",
-    "begin": "Começar",
     "sections": "Seções",
     "investigate": "Investigar",
     "review": "Revisão final",
@@ -273,6 +271,14 @@
       "correction": "{who} aceitou uma correção.",
       "lie": "Uma mentira levada a {who} foi desmentida.",
       "confirmation": "Uma confirmação de {who}."
-    }
+    },
+    "opening": "Abertura",
+    "pressPlay": "Apertar o botão de reprodução",
+    "recordedNote": "O recado foi registrado no seu caderno, sem gastar ação.",
+    "startInvestigation": "Começar a investigação",
+    "skipOpening": "Pular a abertura",
+    "replayOpening": "Rever a abertura",
+    "gotIt": "Entendi",
+    "hintLabel": "Orientação"
   }
 }

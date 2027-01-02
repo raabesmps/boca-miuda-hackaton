@@ -25,6 +25,7 @@ const modules = {
   evidence: {
     initial: ['ev-1'],
     evidence: { 'ev-1': { fact: 'f1' }, 'ev-2': { fact: 'f2' }, 'ev-3': { fact: 'f3' }, 'ev-4': { fact: 'f4' }, 'ev-5': { fact: 'f5' } },
+    presentation: { 'ev-1': { transcript: 'evidence.ev-1.transcript' } },
     objects: { 'o-2': { place: 'p2', evidence: 'ev-2' }, 'o-3': { place: 'p3', evidence: 'ev-3' }, 'o-4': { place: 'p2', evidence: 'ev-4' }, 'o-5': { place: 'p3', evidence: 'ev-5' } },
   },
   interactions: {
@@ -37,6 +38,12 @@ const modules = {
     greetings: { r1: 'dlg.greet', r2: 'dlg.greet', r3: 'dlg.greet' },
   },
   notebook: { sections, relations },
+  opening: {
+    lead: ['op.l1', 'op.l2', 'op.l3'],
+    moments: [1, 2, 3, 4, 5, 6].map((n) => ({ title: `op.m${n}.t`, text: `op.m${n}.x` })),
+    recorder: { click: 'op.click', hiss: 'op.hiss', voiceLead: 'op.lead', voice: 'evidence.ev-1.transcript' },
+    title: { name: 'op.name', subtitle: 'op.sub' },
+  },
   finale: {
     rules,
     pronouncement: {
@@ -66,6 +73,7 @@ const keys = [
   ...['ev-1', 'ev-2', 'ev-3', 'ev-4', 'ev-5'].map((e) => `evidence.${e}`),
   ...['o-2', 'o-3', 'o-4', 'o-5'].map((o) => `object.${o}`),
   ...['e-price', 'e-right', 'e-off'].map((e) => `ending.${e}`),
+  'evidence.ev-1.transcript', 'op.l1', 'op.l2', 'op.l3', ...[1, 2, 3, 4, 5, 6].flatMap((n) => [`op.m${n}.t`, `op.m${n}.x`]), 'op.click', 'op.hiss', 'op.lead', 'op.name', 'op.sub',
   'dlg.t1.answer', 'dlg.t1.question', 'dlg.greet', 'amb.f1.a', 'amb.f1.b',
   ...sections, ...relations,
   'fin.open', 'fin.truth', 'fin.a1', 'fin.a2', 'fin.a0', 'fin.keep', 'fin.tell', 'fin.send', 'fin.hold',

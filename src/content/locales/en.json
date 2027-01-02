@@ -159,9 +159,7 @@
     "resume": "Game in progress: {day}, {part}, {place}. Actions left: {n}.",
     "resumeReview": "Game in progress: the investigation is over and the final review is open.",
     "resumeEnded": "Campaign over. You can review the ending, the epilogues and the autopsy.",
-    "intro": "Introduction",
     "howTo": "How to play",
-    "begin": "Begin",
     "sections": "Sections",
     "investigate": "Investigate",
     "review": "Final review",
@@ -273,6 +271,14 @@
       "correction": "{who} accepted a correction.",
       "lie": "A lie taken to {who} was disproved.",
       "confirmation": "A confirmation from {who}."
-    }
+    },
+    "opening": "Opening",
+    "pressPlay": "Press the play button",
+    "recordedNote": "The message was recorded in your notebook, at no cost in actions.",
+    "startInvestigation": "Start the investigation",
+    "skipOpening": "Skip the opening",
+    "replayOpening": "Watch the opening again",
+    "gotIt": "Got it",
+    "hintLabel": "Guidance"
   }
 }

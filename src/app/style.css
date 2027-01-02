@@ -43,3 +43,7 @@ fieldset { border: 1px solid var(--line); margin: 0.6rem 0; padding: 0.5rem 0.8r
 .help { margin: 0.5rem 0; }
 .line { margin: 0.2rem 0; white-space: pre-line; }
 @media (max-width: 40rem) { main { padding: 0.6rem; } button, select { width: 100%; } .row { flex-direction: column; align-items: stretch; } }
+.hint { border-left: 4px solid var(--accent); background: #fff; padding: 0.4rem 0.8rem; margin: 0.6rem 0; }
+.moment { border-top: 1px solid var(--line); margin-top: 0.6rem; }
+.opening blockquote { margin: 0.4rem 0; padding-left: 0.8rem; border-left: 3px solid var(--line); font-style: italic; }
+.title .big { font-size: 1.8rem; font-weight: 700; letter-spacing: 0.05em; margin-bottom: 0; }

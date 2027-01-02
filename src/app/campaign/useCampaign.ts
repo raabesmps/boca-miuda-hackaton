@@ -27,7 +27,7 @@ import { createEngine, publicView, type CommandBody, type Engine, type PublicVie
 import { acquireWriterLock, chooseStore } from '../../persistence/browser'
 import { SaveSession, type SaveStatus } from '../../persistence/save'
 
-export type Screen = 'menu' | 'intro' | 'play' | 'ending'
+export type Screen = 'menu' | 'prologue' | 'play' | 'ending'
 
 export function useCampaign(campaign: Campaign) {
   const keys = campaignKeys(campaign.id)
@@ -35,6 +35,29 @@ export function useCampaign(campaign: Campaign) {
   const session = new SaveSession(store, { save: keys.save, quarantinePrefix: keys.quarantinePrefix, migrateLegacy: false })
   const loaded = session.load(() => campaign.scenario)
   if (!persistent) session.status = 'memory'
+
+  // Small free flags of this campaign: whether its opening was seen and which orientations were dismissed (D210).
+  // They are not game state: the log never reads them and losing them only shows a dismissed hint again.
+  const flagKey = keys.save.replace(/save$/, 'flags')
+  const readFlags = (): { prologue: boolean; hints: string[] } => {
+    try {
+      const f = JSON.parse(store.get(flagKey) ?? '{}') as { prologue?: unknown; hints?: unknown }
+      return { prologue: f.prologue === true, hints: Array.isArray(f.hints) ? f.hints.filter((h): h is string => typeof h === 'string') : [] }
+    } catch {
+      return { prologue: false, hints: [] }
+    }
+  }
+  const flags = readFlags()
+  const prologueSeen = ref(flags.prologue)
+  const hintsSeen = ref<string[]>(flags.hints)
+  const writeFlags = (): void => {
+    try {
+      store.set(flagKey, JSON.stringify({ prologue: prologueSeen.value, hints: hintsSeen.value }))
+    } catch {
+      /* In memory only. */
+    }
+  }
+  const replaying = ref(false)
 
   const variant = { omitsOrigin: [] as string[] }
   let engine: Engine = createEngine(campaign.scenario, loaded.kind === 'ok' ? loaded.batches : [])
@@ -157,12 +180,32 @@ export function useCampaign(campaign: Campaign) {
   function resume(): void {
     begin()
   }
-  /** D210. A new game opens with the introduction; the opening text, if the package has one, is shown there. */
+  /** B10, D210. A new game opens with the official opening, once. Free, and it sends no command. */
   function start(): void {
-    screen.value = 'intro'
+    replaying.value = false
+    if (campaign.modules.opening && !prologueSeen.value) screen.value = 'prologue'
+    else begin()
   }
-  function enterPlay(): void {
+  /** The opening may be watched again from the menu. It only reads: it never touches the game. */
+  function replayOpening(): void {
+    replaying.value = true
+    screen.value = 'prologue'
+  }
+  function finishPrologue(): void {
+    if (replaying.value) {
+      replaying.value = false
+      screen.value = 'menu'
+      return
+    }
+    prologueSeen.value = true
+    writeFlags()
     begin()
+  }
+  function dismissHint(id: string): void {
+    if (!hintsSeen.value.includes(id)) {
+      hintsSeen.value = [...hintsSeen.value, id]
+      writeFlags()
+    }
   }
 
   /** D212. Replaces the campaign only after the player confirmed. The old save and notebook are kept aside first. */
@@ -190,8 +233,11 @@ export function useCampaign(campaign: Campaign) {
     feed.value = []
     message.value = null
     pendingEnd.value = null
+    prologueSeen.value = false
+    hintsSeen.value = []
+    writeFlags()
     refresh()
-    screen.value = 'intro'
+    start()
     return true
   }
 
@@ -248,7 +294,11 @@ export function useCampaign(campaign: Campaign) {
     confirmEnd,
     cancelEnd,
     start,
-    enterPlay,
+    replayOpening,
+    finishPrologue,
+    prologueSeen,
+    hintsSeen,
+    dismissHint,
     resume,
     restart,
     showEnding,

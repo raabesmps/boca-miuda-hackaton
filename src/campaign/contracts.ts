@@ -200,6 +200,21 @@ export interface FinaleModule {
   autopsy: { title: string; intro: string; sections: readonly [string, string, string, string, string] }
 }
 
+/**
+ * D210, B10. The official opening. Every string is a text key. The recorded message is not copied here: `voice` points at
+ * the E1 transcript the package already has, so the opening and the evidence can never disagree or hold it twice.
+ */
+export interface OpeningModule {
+  /** The line, the setting and the premise shown first. */
+  lead: readonly [string, string, string]
+  /** The six narrative moments in order. The fourth is the recorder gesture; its `text` is what comes before it. */
+  moments: readonly { title: string; text: string }[]
+  /** What the gesture sets off: the click, the hiss, the lead-in to the voice, and the text key of the voice itself (E1). */
+  recorder: { click: string; hiss: string; voiceLead: string; voice: string }
+  /** The title, shown only after the last sound. */
+  title: { name: string; subtitle: string }
+}
+
 export interface CampaignModules {
   timeline: TimelineModule
   places: PlacesModule
@@ -214,9 +229,10 @@ export interface CampaignModules {
   routines?: RoutinesModule
   notebook?: NotebookModule
   finale?: FinaleModule
+  opening?: OpeningModule
 }
 export type CampaignModuleName = keyof CampaignModules
-export const OPTIONAL_MODULE_NAMES: readonly CampaignModuleName[] = ['ambient', 'perception', 'availability', 'routines', 'notebook', 'finale']
+export const OPTIONAL_MODULE_NAMES: readonly CampaignModuleName[] = ['ambient', 'perception', 'availability', 'routines', 'notebook', 'finale', 'opening']
 /** Required modules. */
 export const MODULE_NAMES: readonly CampaignModuleName[] = [
   'timeline',

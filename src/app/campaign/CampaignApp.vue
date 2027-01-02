@@ -6,13 +6,14 @@ import { LOCALES, setLocale, type Locale } from '../i18n'
 import EndingScreen from './EndingScreen.vue'
 import NotebookPanel from './NotebookPanel.vue'
 import PlayScreen from './PlayScreen.vue'
+import PrologueScreen from './PrologueScreen.vue'
 import ReviewScreen from './ReviewScreen.vue'
 import { useTx } from './texts'
 import { useCampaign } from './useCampaign'
 
 const props = defineProps<{ campaign: Campaign }>()
 const { t, locale } = useI18n()
-const { tx, hasTx } = useTx(props.campaign)
+const { tx } = useTx(props.campaign)
 const s = useCampaign(props.campaign)
 const { view, status, screen } = s
 
@@ -40,8 +41,6 @@ function doRestart(): void {
   s.restart()
   confirmRestart.value = false
 }
-/** D210. The official opening is shown when the package has one; the mechanics are explained either way. */
-const opening = computed(() => (hasTx('intro.opening') ? tx('intro.opening').split('\n') : []))
 const hints = ['1', '2', '3', '4', '5', '6']
 </script>
 
@@ -70,6 +69,7 @@ const hints = ['1', '2', '3', '4', '5', '6']
       <p v-if="s.hasSave.value" data-testid="resume-line">{{ resumeLine }}</p>
       <div class="row">
         <button v-if="s.hasSave.value" type="button" class="primary" @click="s.resume()">{{ view.final ? t('camp.seeEnding') : t('camp.continueGame') }}</button>
+        <button v-if="campaign.modules.opening && s.prologueSeen.value" type="button" @click="s.replayOpening()">{{ t('camp.replayOpening') }}</button>
         <button v-if="!s.hasSave.value" type="button" class="primary" :disabled="s.unreadable.value || readonly" @click="s.start()">{{ t('camp.newGame') }}</button>
         <button v-else type="button" :disabled="readonly" @click="confirmRestart = true">{{ t('camp.restart') }}</button>
       </div>
@@ -83,14 +83,8 @@ const hints = ['1', '2', '3', '4', '5', '6']
       <p v-if="s.message.value === 'restartFailed'" class="banner" role="alert">{{ t('camp.restartFailed') }}</p>
     </section>
 
-    <!-- E5.1. Introduction -->
-    <section v-else-if="screen === 'intro'" aria-labelledby="h-intro" data-testid="intro">
-      <h2 id="h-intro">{{ t('camp.intro') }}</h2>
-      <div v-if="opening.length" class="story"><p v-for="(p, i) in opening" :key="i">{{ p }}</p></div>
-      <h3>{{ t('camp.howTo') }}</h3>
-      <ul><li v-for="h in hints" :key="h">{{ t(`camp.hint.${h}`) }}</li></ul>
-      <button type="button" class="primary" @click="s.enterPlay()">{{ t('camp.begin') }}</button>
-    </section>
+    <!-- B10. The official opening -->
+    <PrologueScreen v-else-if="screen === 'prologue'" :s="s" />
 
     <!-- E5.2 - E5.4 -->
     <template v-else-if="screen === 'play'">
@@ -107,8 +101,10 @@ const hints = ['1', '2', '3', '4', '5', '6']
       <div id="panel" role="tabpanel" :aria-labelledby="tab === 'investigate' ? 'tab-inv' : 'tab-nb'">
         <NotebookPanel v-if="tab === 'notebook'" :s="s" />
         <!-- Kept mounted while the notebook is read, so a half-made choice or an open remark is not lost. -->
-        <ReviewScreen v-if="closedForReview" v-show="tab === 'investigate'" :s="s" />
-        <PlayScreen v-else v-show="tab === 'investigate'" :s="s" />
+        <div v-show="tab === 'investigate'">
+          <ReviewScreen v-if="closedForReview" :s="s" />
+          <PlayScreen v-else :s="s" />
+        </div>
       </div>
     </template>
 

@@ -67,6 +67,8 @@ export function validateCampaign(pkg: CampaignPackage): string[] {
   for (const id of Object.keys(ev.presentation ?? {})) evid('presentation', id)
   for (const r of Object.keys(ix.refusals ?? {})) resident('refusals', r)
   for (const r of Object.keys(ix.greetings ?? {})) resident('greetings', r)
+  if (m.opening && m.opening.moments.length !== 6) p.push('opening: six narrative moments are declared by B10')
+  if (m.opening && !m.evidence.initial.some((e) => m.opening!.recorder.voice.startsWith(`evidence.${e}.`))) p.push('opening: the recorded message must be the text of an initial evidence')
   if (m.notebook && m.notebook.relations.length !== 4) p.push('notebook: four relations are declared by D245')
   if (m.notebook && m.notebook.sections.length !== 6) p.push('notebook: six sections are declared by D245')
   for (const [id, o] of Object.entries(ev.objects)) {
@@ -134,6 +136,7 @@ export function validateCampaign(pkg: CampaignPackage): string[] {
     ...(m.routines?.footer ? [m.routines.footer] : []),
     ...(m.notebook ? [...m.notebook.sections, ...m.notebook.relations] : []),
     ...finaleKeys(m),
+    ...openingKeys(m),
     ...residents.ids.map(textKeys.resident),
     ...[...evidenceIds].map(textKeys.evidence),
     ...[...objectIds].map(textKeys.object),
@@ -152,6 +155,13 @@ export function validateCampaign(pkg: CampaignPackage): string[] {
     for (const [k, v] of Object.entries(table)) if (typeof v !== 'string' || v.trim() === '') p.push(`texts[${loc}]: key "${k}" is empty`)
   }
   return p
+}
+
+/** B10. Every text key the opening needs. */
+function openingKeys(m: CampaignModules): string[] {
+  const o = m.opening
+  if (!o) return []
+  return [...o.lead, ...o.moments.flatMap((x) => [x.title, x.text]), o.recorder.click, o.recorder.hiss, o.recorder.voiceLead, o.recorder.voice, o.title.name, o.title.subtitle]
 }
 
 /** E4. Every text key the closing needs, for the both-languages check. */

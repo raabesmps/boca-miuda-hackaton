@@ -63,6 +63,20 @@ function gesture(id: string, name: string, key: string): void {
   void name
 }
 
+// D210. One short orientation at a time, on the first moment it matters. It is dismissible, free, and always
+// readable again under "How to play". It says how things work and never where to look.
+const relevantHints = computed(() => {
+  void props.s.tick.value
+  const v = view.value
+  const list = ['1', '2']
+  if (v.budget < 2 || v.period > 0) list.push('3')
+  if (residentsHere.value.length > 0) list.push('4')
+  if (props.s.feed.value.some((l) => l.kind === 'refused' || l.kind === 'said')) list.push('5')
+  if (props.s.nbView.value.answers.length > 0 || v.evidence.length > 1) list.push('6')
+  return list
+})
+const hint = computed(() => relevantHints.value.find((h) => !props.s.hintsSeen.value.includes(h)))
+
 const heading = ref<HTMLElement | null>(null)
 async function act(e: MouseEvent, body: CommandBody): Promise<void> {
   if (e.detail > 1) return
@@ -89,6 +103,11 @@ const sceneText = (id: string) => {
 </script>
 
 <template>
+  <aside v-if="hint" class="hint" role="note" :aria-label="t('camp.hintLabel')" data-testid="hint">
+    <p>{{ t(`camp.hint.${hint}`) }}</p>
+    <button type="button" @click="s.dismissHint(hint)">{{ t('camp.gotIt') }}</button>
+  </aside>
+
   <section aria-labelledby="h-now">
     <h2 id="h-now" ref="heading" tabindex="-1">{{ t(`camp.day.${day}`) }} · {{ t(`camp.part.${part}`) }}</h2>
     <p data-testid="status">

@@ -25,7 +25,7 @@ async function newGame(page: Page) {
   await page.reload()
   await btn(page, 'Nova partida').click()
   await expect(page.getByTestId('intro')).toBeVisible()
-  await btn(page, 'Começar').click()
+  await btn(page, 'Pular a abertura').click()
   await expect(page.getByTestId('status')).toBeVisible()
 }
 const examine = async (page: Page, place: string, object: string) => {
@@ -131,7 +131,7 @@ test('suspension, and a restart that keeps the old game aside after confirmation
   await expect(page.getByTestId('resume-line')).toBeVisible()
   await btn(page, 'Reiniciar campanha').click()
   await btn(page, 'Confirmar').click()
-  await expect(page.getByTestId('intro')).toBeVisible()
+  await expect(page.getByTestId('intro')).toBeVisible() // a restarted campaign opens with its opening again
   const keys = await page.evaluate(() => Object.keys(localStorage))
   expect(keys.some((k) => k.includes(':quarantine:1'))).toBe(true)
   expect(await stored(page, SAVE)).toBeNull()
@@ -179,7 +179,7 @@ test('keyboard only, accessibility checks and a narrow screen', async ({ page })
   await page.getByRole('button', { name: 'Nova partida' }).focus()
   await page.keyboard.press('Enter')
   await expect(page.getByTestId('intro')).toBeVisible()
-  await page.getByRole('button', { name: 'Começar' }).focus()
+  await page.getByRole('button', { name: 'Pular a abertura' }).focus()
   await page.keyboard.press('Enter')
   await expect(page.getByTestId('status')).toBeVisible()
   // Focus is visible and every control is reachable in order.
@@ -206,4 +206,70 @@ test('the two languages follow the catalogue, and a save this build cannot read 
   await expect(page.getByTestId('menu')).toContainText('cannot read')
   await expect(btn(page, 'New game')).toBeDisabled()
   expect(await stored(page, SAVE)).toBe('{"app":"boca-miuda","version":99}')
+})
+
+test('the opening: six moments in order, the recorder gesture by keyboard, the title last, free, and never repeated by a resume', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() => localStorage.clear())
+  await page.reload()
+  await btn(page, 'Nova partida').click()
+  await expect(page.getByTestId('intro')).toContainText('[pt] op.l1')
+  await expect(page.getByTestId('intro')).toContainText('[pt] op.l3')
+  for (const n of [1, 2, 3]) {
+    await btn(page, 'Continuar').click()
+    await expect(page.getByTestId(`moment-${n}`)).toContainText(`[pt] op.m${n}.x`)
+  }
+  await btn(page, 'Continuar').click()
+  await expect(page.getByTestId('moment-4')).toContainText('[pt] op.m4.x')
+  // Before the gesture there is no sound and no voice, and there is no way to go on without it.
+  await expect(page.getByTestId('voice')).toHaveCount(0)
+  await expect(btn(page, 'Continuar')).toHaveCount(0)
+  await page.getByTestId('recorder').focus()
+  await page.keyboard.press('Enter') // the recorder is reachable and operable by keyboard
+  await expect(page.getByTestId('click')).toContainText('[pt] op.click')
+  await expect(page.getByTestId('voice')).toContainText('[pt] evidence.ev-1.transcript') // the E1 text itself, not a copy
+  await expect(page.getByTestId('moment-5')).toHaveCount(0)
+  await expect(page.getByTestId('title')).toHaveCount(0)
+  await btn(page, 'Continuar').click()
+  await expect(page.getByTestId('moment-5')).toContainText('[pt] op.m5.x')
+  await expect(page.getByTestId('title')).toHaveCount(0) // the title only after the last sound
+  await btn(page, 'Continuar').click()
+  await expect(page.getByTestId('title')).toContainText('[pt] op.name')
+  expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([])
+  expect(await batches(page)).toBe(0) // free: nothing was sent to the game
+  await page.getByTestId('open-done').click()
+  await expect(page.getByTestId('status')).toBeVisible()
+  expect(await budget(page)).toBe(2)
+  // E1 is held once, from the start, with no action spent.
+  await page.getByRole('tab', { name: 'Caderno' }).click()
+  await expect(page.getByTestId('notebook').getByText('[pt] evidence.ev-1.transcript')).toHaveCount(1)
+  await page.getByRole('tab', { name: 'Investigar' }).click()
+  // Play one action, reload, resume: the opening does not come back, and it can be watched again from the menu.
+  await btn(page, /^\[pt\] dlg\.t1\.question/).click()
+  await page.reload()
+  await btn(page, 'Continuar').click()
+  await expect(page.getByTestId('intro')).toHaveCount(0)
+  expect(await budget(page)).toBe(1)
+  await btn(page, 'Voltar ao menu').first().click()
+  await btn(page, 'Rever a abertura').click()
+  await expect(page.getByTestId('intro')).toBeVisible()
+  await btn(page, 'Pular a abertura').click() // leaving a replay returns to the menu and changes nothing
+  await expect(page.getByTestId('menu')).toBeVisible()
+  expect(await batches(page)).toBe(1)
+})
+
+test('orientations come on the first relevant moment, can be dismissed, and stay readable under How to play', async ({ page }) => {
+  await newGame(page)
+  await expect(page.getByTestId('hint')).toContainText('ações limitadas')
+  await btn(page, 'Entendi').click()
+  await expect(page.getByTestId('hint')).toContainText('custo aparece antes')
+  await btn(page, 'Entendi').click()
+  await expect(page.getByTestId('hint')).toContainText('mesmo lugar') // someone is here: this is its moment
+  await btn(page, 'Entendi').click()
+  await expect(page.getByTestId('hint')).toHaveCount(0) // the rest wait for theirs
+  await page.reload()
+  await btn(page, 'Nova partida').click()
+  await expect(page.getByTestId('hint')).toHaveCount(0) // dismissed for good
+  await page.getByText('Como jogar').click()
+  await expect(page.getByText('ações limitadas')).toBeVisible()
 })
