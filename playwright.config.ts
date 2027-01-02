@@ -19,6 +19,12 @@ export default defineConfig({
       testMatch: '**/*.tech.ts',
       use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 720 }, baseURL: 'http://localhost:4174' },
     },
+    // The interface journeys run against the synthetic campaign, built on its own port.
+    {
+      name: 'campaign',
+      testMatch: '**/*.campaign.ts',
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 720 }, baseURL: 'http://localhost:4175', locale: 'pt-BR' },
+    },
   ],
   webServer: [
     {
@@ -30,6 +36,11 @@ export default defineConfig({
       // A separate output folder: the normal build used by every other test is never replaced.
       command: 'npm run build:inspector && npm run preview -- --outDir dist-inspector --port 4174 --strictPort --bypass-lock',
       url: 'http://localhost:4174',
+      reuseExistingServer: false,
+    },
+    {
+      command: 'npm run build:campaign-fixture && npm run preview -- --outDir dist-campaign --port 4175 --strictPort --bypass-lock',
+      url: 'http://localhost:4175',
       reuseExistingServer: false,
     },
   ],

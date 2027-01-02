@@ -12,7 +12,8 @@ import type {
   Scenario,
   TopicId,
 } from './types'
-import { placesOf } from './decide'
+import { holds } from './condition'
+import { accessMet, placesOf } from './decide'
 
 /**
  * Public entries describe what the player did or witnessed. They carry no
@@ -48,6 +49,10 @@ export interface PublicView {
   endPeriodCost: number
   /** True after the first paid question or request of the last period, or when no action is left there. */
   demoComplete: boolean
+  /** D225: the last period has closed; only review remains. */
+  closed?: true
+  /** E4: the decision taken, once it is. Absent before, so earlier projections are unchanged. */
+  final?: { kind: 'announce' | 'suspend'; ending: string; variant: string }
   /** What the player can attempt right now. Availability, never outcomes. */
   actions: {
     places: PlaceId[]
@@ -118,16 +123,19 @@ export function publicView(scenario: Scenario, state: GameState, batches: readon
     heard,
     verified: [...new Set(state.evidence.flatMap((e) => scenario.evidence[e]?.fact ?? []))],
     demoComplete: isDemoComplete(scenario, state, batches),
+    // Present only after the last closing, so every earlier projection is byte for byte what it was.
+    ...(state.closed ? { closed: true as const } : {}),
+    ...(state.final ? { final: { ending: state.final.ending, variant: state.final.variant, kind: state.final.kind } } : {}),
     log,
     canEndPeriod: closes && state.budget > 0,
     endPeriodCost: state.budget,
     actions: {
       places: [...placesOf(scenario)].sort(),
       asks: scenario.asks
-        .filter((a) => schedule[a.target] === state.place)
+        .filter((a) => schedule[a.target] === state.place && (!a.requires || holds(a.requires, state)))
         .map((a) => ({ target: a.target, topic: a.topic })),
       objects: Object.entries(scenario.objects)
-        .filter(([id, o]) => o.place === state.place && !state.evidence.includes(o.evidence) && (!o.unlockedByHelpFrom || state.unlocked.includes(id)))
+        .filter(([id, o]) => o.place === state.place && !state.evidence.includes(o.evidence) && (!o.unlockedByHelpFrom || state.unlocked.includes(id)) && accessMet(o.access, state))
         .map(([id]) => id),
       helpFrom: scenario.helps.filter((h) => schedule[h.resident] === state.place).map((h) => h.resident),
     },

@@ -36,6 +36,11 @@ export function initialState(scenario: Scenario): GameState {
     planted: {},
     nextReport: 1,
     applied: {},
+    closed: false,
+    granted: {},
+    confirmations: {},
+    accounts: {},
+    witnessed: {},
   }
 }
 
@@ -106,8 +111,10 @@ export function evolve(state: GameState, ev: GameEvent): GameState {
         place: s.place,
       })
       break
+    case 'EvidencePresented':
+      break // a record of what was done; it changes nothing
     case 'HelpGranted':
-      s.unlocked.push(ev.unlocks)
+      if (ev.unlocks !== undefined) s.unlocked.push(ev.unlocks)
       break
     case 'TechnicalBlockSet':
       s.blocks[ev.resident] = true
@@ -160,6 +167,26 @@ export function evolve(state: GameState, ev: GameEvent): GameState {
     case 'RetentionReleased':
       s.released[retentionKey(ev.speaker, ev.listener, ev.retainId, ev.reportId)] = true
       break
+    case 'EvidenceGranted':
+      if (s.granted[ev.grant]) throw new ReplayError(`grant ${ev.grant} delivered twice`)
+      s.granted[ev.grant] = true
+      if (!s.evidence.includes(ev.evidence)) s.evidence.push(ev.evidence)
+      break
+    case 'AccountLearned':
+      s.accounts[`${ev.topic}|${ev.source}`] = true
+      break
+    case 'FinalConfirmed':
+      if (s.final) throw new ReplayError('final decision recorded twice')
+      s.final = ev.record
+      break
+    case 'SceneWitnessed':
+      if (ev.seen) s.witnessed[`${ev.scene}|seen`] = true
+      if (ev.heard) s.witnessed[`${ev.scene}|heard`] = true
+      break
+    case 'ConfirmationRecorded':
+      if (s.confirmations[ev.id]) throw new ReplayError(`confirmation ${ev.id} recorded twice`)
+      s.confirmations[ev.id] = true
+      break
     case 'PeriodOpened':
       s.period = ev.period
       s.budget = ev.budget
@@ -168,7 +195,9 @@ export function evolve(state: GameState, ev: GameEvent): GameState {
     case 'HelpRefused':
     case 'CorrectionAccepted':
     case 'EncounterSilent':
+      break
     case 'PeriodClosed':
+      if (ev.final) s.closed = true
       break
     default:
       throw new ReplayError(`unknown event type at ${(ev as { seq: number }).seq}`)

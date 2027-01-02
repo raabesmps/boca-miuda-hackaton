@@ -2,6 +2,7 @@
 node_modules/
 dist/
 dist-inspector/
+dist-campaign/
 coverage/
 .vite/
 *.tsbuildinfo

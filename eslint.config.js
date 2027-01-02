@@ -2,7 +2,7 @@ import tseslint from 'typescript-eslint'
 import vue from 'eslint-plugin-vue'
 
 export default tseslint.config(
-  { ignores: ['dist/**', 'node_modules/**', 'coverage/**', 'dist-inspector/**', 'playwright-report/**', 'test-results/**', '.serena/**'] },
+  { ignores: ['dist/**', 'node_modules/**', 'coverage/**', 'dist-inspector/**', 'dist-campaign/**', 'playwright-report/**', 'test-results/**', '.serena/**'] },
   ...tseslint.configs.recommended,
   ...vue.configs['flat/recommended'],
   {

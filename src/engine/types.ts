@@ -28,6 +28,25 @@ export type Party = ResidentId | typeof PLAYER
  */
 export type KnowledgeMode = 'observed' | 'heard' | 'inferred' | 'hypothesis' | 'confirmed' | 'unspecified'
 
+/** E4 (D256). The composed announcement. Nothing is preselected. */
+export interface FinalChoice {
+  /** Whom the announcement names as the author of the tape, or nobody. */
+  author: ResidentId | 'none'
+  destination: 'preserve' | 'disclose'
+  originals: 'transmit' | 'hold'
+}
+
+/** E4 (D256-D260). What may be chosen at the end and how a choice is resolved. */
+export interface FinaleRules {
+  /** Residents the announcement may name. Naming someone needs no proof. */
+  authors: readonly ResidentId[]
+  /** What the player must hold to disclose the destination / to broadcast the originals. */
+  disclose: Condition
+  transmit: Condition
+  /** Checked in ascending priority; the first whose condition holds wins. One must always hold. */
+  resolutions: readonly { ending: string; variant: string; priority: number; when: Condition }[]
+}
+
 export interface AskRule {
   target: ResidentId
   topic: TopicId
@@ -36,6 +55,47 @@ export interface AskRule {
   answerKey: string
   /** An honest question can be turned into a claim by the resident. */
   seed?: { topic: TopicId; subject: ResidentId | null; /** Which distinct assertion this is, within the topic and subject. */ claim?: string; /** Provenance of the seeded claim, when the scenario knows it. */ mode?: KnowledgeMode }
+  /** E3 (D202). A specific question exists for the player only once they hold all of this. Absent: a general question. */
+  requires?: Condition
+  /** E3-B. What hearing this answer teaches the player: a topic they now know, with this resident as its source. */
+  teaches?: TopicId
+  /** E3 (D222). Answering records a confirmation: a resident's word about a fact. It is not a document and is never evidence. */
+  confirms?: { id: string; fact: FactId }
+}
+
+/**
+ * E3-B (D246). Knowledge by kind and origin. `{ evidence: [...] }` alone keeps its E3-A meaning.
+ * Having one kind never satisfies a condition that names another.
+ */
+export type Condition =
+  | { evidence: readonly EvidenceId[] }
+  | { confirmation: readonly string[] }
+  | { account: { topic: TopicId; from?: readonly ResidentId[] } }
+  /** E3-B.1 (D250). The player legitimately saw or heard an encounter scene. Ambient talk never becomes a clue; this only records what was perceived. */
+  | { witnessed: { scene: string; as: 'seen' | 'heard' } }
+  /** E4. What was decided at the end; false while nothing has been. Fields omitted are not compared. */
+  | { choice: Partial<FinalChoice> & { kind?: 'announce' | 'suspend'; ending?: string; variant?: string } }
+  | { not: Condition }
+  /** E4. A correction rule was accepted by this resident / a resident is technically blocked now. */
+  | { corrected: { resident: ResidentId; rule: string } }
+  | { blocked: ResidentId }
+  | { all: readonly Condition[] }
+  | { any: readonly Condition[] }
+
+/** E3 (D221). Objective, declarative and persistent: once met, it stays met. There is no expiry. */
+export interface AccessCondition {
+  /** The player already holds all of these. */
+  evidence?: readonly EvidenceId[]
+  /** Not before this period. */
+  fromPeriod?: number
+}
+
+/** E3 (D221, D205). A free, mandatory narrative event: it hands over evidence when a period opens. */
+export interface Grant {
+  id: string
+  /** The period whose opening delivers it. 1 or later; what the game starts with is `initialEvidence`. */
+  period: number
+  evidence: EvidenceId
 }
 
 export interface ObjectRule {
@@ -43,6 +103,8 @@ export interface ObjectRule {
   evidence: EvidenceId
   /** The object only becomes available after this resident helps. */
   unlockedByHelpFrom?: ResidentId
+  /** E3. Objective conditions for examining it. */
+  access?: AccessCondition
 }
 
 export interface EvidenceRule {
@@ -60,7 +122,16 @@ export interface BlockRule {
 
 export interface HelpRule {
   resident: ResidentId
-  unlocks: ObjectId
+  /** What the help opens. A help may instead (or also) give a verbal confirmation. */
+  unlocks?: ObjectId
+  /** E3-B. The evidence the player must present for this help. */
+  evidence?: EvidenceId
+  /** E3-B. What the player must already know. */
+  requires?: Condition
+  /** E3-B (D246). A verbal confirmation the help yields. It is never a document. */
+  confirms?: { id: string; fact: FactId }
+  /** E3-B. Text key of what the resident says when they agree. */
+  answerKey?: string
 }
 
 export interface RumorRule {
@@ -68,7 +139,8 @@ export interface RumorRule {
   subject: ResidentId | null
   claim?: string
   /** Evidence that disproves this invention. */
-  contradictedBy: EvidenceId
+  /** Conclusive disproval. Absent when the evidence can only ground a contestation, through a correction rule. */
+  contradictedBy?: EvidenceId
 }
 
 /**
@@ -95,7 +167,12 @@ export interface Bond {
  */
 export type Consequence =
   | { bond: string; effect: 'prioritise'; direction: 'earlier' | 'later' }
-  | { bond: string; effect: 'omit-origin' }
+  | {
+      bond: string
+      effect: 'omit-origin'
+      /** E3-B.3 (D253). All of these must hold, besides the bond and its place. Absent: the B2.2 behaviour. */
+      when?: { /** The speaker knows a personal origin: some person (the player or a resident) is named as the source. */ knownOrigin?: 'personal'; /** The report is not confirmed. */ unconfirmed?: true }
+    }
   | { bond: string; effect: 'retain'; id: string; releasedByFact?: FactId }
 
 /** A deterministic reading a resident draws from an act they saw. It never becomes a confirmed fact. */
@@ -120,6 +197,11 @@ export interface CorrectionRule {
   claim?: string
   /** The identity of the corrective variant this rule creates. Defaults to the rule id. */
   variant?: string
+  /**
+   * BUG-E5-001. Who the player may offer this correction to. Absent: any resident who holds a covered report, as before.
+   * A retraction is said to one person; without this, anyone who happened to hold the report could be "corrected" with it.
+   */
+  addressees?: readonly ResidentId[]
 }
 
 /** An action residents who are present can see. They see the act, not its content. */
@@ -161,6 +243,15 @@ export interface Scenario {
   consequences?: readonly Consequence[]
   interpretations?: readonly Interpretation[]
   corrections?: readonly CorrectionRule[]
+  /** E3. Free mandatory events, and the evidence that must stay reachable without trust or cooperation (D222). */
+  grants?: readonly Grant[]
+  essential?: readonly EvidenceId[]
+  /** E3-B. Named combined criteria over knowledge, read later (for example by the ending rules). */
+  criteria?: Record<string, Condition>
+  /** E3-B.1. What can be perceived at each encounter, already resolved by the campaign: whether it can be seen and whether it can be heard. */
+  /** E4. The closing announcement or its suspension, once the last period has closed. */
+  finale?: FinaleRules
+  scenes?: readonly { id: string; period: number; slot: number; seen: boolean; heard: boolean }[]
 }
 
 // ------------------------------------------------------------------ state
@@ -237,7 +328,21 @@ export interface GameState {
   planted: Record<RumorId, true>
   nextReport: number
   applied: Record<string, number>
+  /** D225: the last period has closed. Nothing more can be done; only review remains. */
+  closed: boolean
+  /** E3: grants already delivered. */
+  granted: Record<string, true>
+  /** E3: confirmations already recorded. */
+  confirmations: Record<string, true>
+  /** E3-B: answers the player heard, keyed `topic|source`. */
+  accounts: Record<string, true>
+  /** E3-B.1: scenes the player perceived at closing, keyed `scene|seen` and `scene|heard`. */
+  witnessed: Record<string, true>
+  /** E4: the one final decision, once taken. */
+  final?: FinalRecord
 }
+
+export type FinalRecord = ({ kind: 'announce' } & FinalChoice | { kind: 'suspend' }) & { ending: string; variant: string }
 
 // --------------------------------------------------------------- commands
 
@@ -263,6 +368,8 @@ export type Command = Base &
     | { kind: 'requestHelp'; target: ResidentId; evidence: EvidenceId }
     | { kind: 'plantRumor'; target: ResidentId; rumor: RumorId }
     | { kind: 'endPeriod'; confirmation: EndPeriodQuote }
+    | { kind: 'announce'; choice: FinalChoice }
+    | { kind: 'suspend' }
   )
 
 /** A command as the UI builds it, before the engine context is attached. */
@@ -288,6 +395,10 @@ export type RejectCode =
   | 'UNKNOWN_RESIDENT'
   | 'NO_HELP_AVAILABLE'
   | 'ALREADY_CORRECTED'
+  | 'NOT_FINAL'
+  | 'ALREADY_FINAL'
+  | 'CHOICE_INVALID'
+  | 'OPTION_UNAVAILABLE'
 
 // ----------------------------------------------------------------- events
 
@@ -298,11 +409,18 @@ export type EventBody =
   | { type: 'ReportSeeded'; holder: ResidentId; report: Report; mode?: KnowledgeMode }
   | { type: 'ActionObserved'; resident: ResidentId; action: 'examine'; object: ObjectId; place: PlaceId; period: number }
   | { type: 'EvidenceAcquired'; evidence: EvidenceId; object: ObjectId }
+  | { type: 'EvidenceGranted'; grant: string; evidence: EvidenceId }
+  | { type: 'ConfirmationRecorded'; id: string; fact: FactId; source: ResidentId }
+  /** BUG-E5-004. Records that the evidence was shown, so that what was actually done can be read back. No effect of its own. */
+  | { type: 'EvidencePresented'; target: ResidentId; evidence: EvidenceId }
   | { type: 'FactProven'; resident: ResidentId; fact: FactId; evidence: EvidenceId }
   | { type: 'TrustChanged'; resident: ResidentId; delta: number; value: number; reason: 'proven-fact' | 'lie-disproved' }
   | { type: 'LiePenalised'; resident: ResidentId; rumor: RumorId; reportId: ReportId }
   | { type: 'RumorPlanted'; target: ResidentId; rumor: RumorId; report: Report; superseded?: ReportId[] }
-  | { type: 'HelpGranted'; target: ResidentId; unlocks: ObjectId }
+  | { type: 'HelpGranted'; target: ResidentId; unlocks?: ObjectId }
+  | { type: 'AccountLearned'; topic: TopicId; source: ResidentId }
+  | { type: 'FinalConfirmed'; record: FinalRecord }
+  | { type: 'SceneWitnessed'; scene: string; seen: boolean; heard: boolean }
   | { type: 'HelpRefused'; target: ResidentId; reason: 'technical-block' | 'trust' }
   | { type: 'CorrectionAccepted'; target: ResidentId; evidence: EvidenceId }
   | { type: 'CorrectionRecorded'; target: ResidentId; ruleId: string; report: Report; superseded: ReportId[] }
@@ -341,7 +459,8 @@ export type EventBody =
       superseded?: ReportId[]
     }
   | { type: 'EncounterSilent'; period: number; slot: number; reason: 'inactive' | 'nothing-to-say' }
-  | { type: 'PeriodClosed'; period: number }
+  /** `final` marks the closing of the last period (D225): no further period opens. Absent in every earlier log. */
+  | { type: 'PeriodClosed'; period: number; final?: true }
   | { type: 'PeriodOpened'; period: number; budget: number }
 
 export type GameEvent = EventBody & { seq: number; commandId: string }

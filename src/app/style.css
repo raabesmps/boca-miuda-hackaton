@@ -31,3 +31,19 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .confirm { border: 2px solid var(--accent); padding: 0.6rem; margin: 0.5rem 0; border-radius: 0.3rem; }
 .cost { font-weight: 600; }
 @media (prefers-reduced-motion: no-preference) { button { transition: background-color 0.1s; } }
+.bubble { border: 1px solid var(--line); background: #fff; padding: 0.5rem 0.8rem; border-radius: 0.3rem; margin: 0.4rem 0; }
+.bubble p, .story p { margin: 0.3rem 0; white-space: pre-line; }
+.story { max-width: 42rem; line-height: 1.6; }
+.people { list-style: none; padding: 0; }
+.people li { margin-bottom: 0.7rem; }
+fieldset { border: 1px solid var(--line); margin: 0.6rem 0; padding: 0.5rem 0.8rem; }
+.check { display: block; padding: 0.2rem 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+[role='tab'][aria-selected='true'] { background: var(--accent); color: var(--accent-fg); }
+.help { margin: 0.5rem 0; }
+.line { margin: 0.2rem 0; white-space: pre-line; }
+@media (max-width: 40rem) { main { padding: 0.6rem; } button, select { width: 100%; } .row { flex-direction: column; align-items: stretch; } }
+.hint { border-left: 4px solid var(--accent); background: #fff; padding: 0.4rem 0.8rem; margin: 0.6rem 0; }
+.moment { border-top: 1px solid var(--line); margin-top: 0.6rem; }
+.opening blockquote { margin: 0.4rem 0; padding-left: 0.8rem; border-left: 3px solid var(--line); font-style: italic; }
+.title .big { font-size: 1.8rem; font-weight: 700; letter-spacing: 0.05em; margin-bottom: 0; }

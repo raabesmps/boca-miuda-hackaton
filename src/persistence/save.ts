@@ -165,23 +165,35 @@ export type LegacyOutcome =
   | 'unsaved' // read fine, but version 2 could not be written; playing in memory, original untouched
   | 'unreadable' // present but not readable by this build; left untouched, a new game starts
 
+/** Where a session keeps its save. The default is the rehearsal's own keys; a campaign passes its own (D195). */
+export interface SaveKeys {
+  save: string
+  quarantinePrefix: string
+  /** Only the rehearsal migrates the prototype's version 1 save. A campaign never converts or transfers it. */
+  migrateLegacy: boolean
+}
+export const REHEARSAL_KEYS: SaveKeys = { save: SAVE_KEY, quarantinePrefix: QUARANTINE_PREFIX, migrateLegacy: true }
+
 export class SaveSession {
   status: SaveStatus = 'saved'
   legacy: LegacyOutcome = 'none'
   private lastRaw: string | null = null
   private heldRaw: string | null = null
 
-  constructor(private store: KeyValue) {}
+  constructor(
+    private store: KeyValue,
+    private keys: SaveKeys = REHEARSAL_KEYS,
+  ) {}
 
   load(makeScenario: (variant: Variant) => Scenario): LoadOutcome {
     let raw: string | null
     try {
-      raw = this.store.get(SAVE_KEY)
+      raw = this.store.get(this.keys.save)
     } catch {
       this.status = 'memory'
       return { kind: 'empty' }
     }
-    if (raw === null) return this.migrateLegacy(makeScenario)
+    if (raw === null) return this.keys.migrateLegacy ? this.migrateLegacy(makeScenario) : { kind: 'empty' }
     const outcome = readSave(raw, makeScenario)
     if (outcome.kind === 'ok') this.lastRaw = raw
     if (outcome.kind === 'invalid' || outcome.kind === 'incompatible') {
@@ -213,10 +225,10 @@ export class SaveSession {
     const raw = encodeSave(makeScenario(old.variant).id, old.variant, old.batches, LEGACY_SAVE_VERSION)
     try {
       // Another tab may have migrated, and even played on, since we looked. Never write over it.
-      const other = this.store.get(SAVE_KEY)
+      const other = this.store.get(this.keys.save)
       if (other !== null) return this.adopt(other, makeScenario)
-      this.store.set(SAVE_KEY, raw)
-      if (this.store.get(SAVE_KEY) !== raw) throw new Error('read-back mismatch')
+      this.store.set(this.keys.save, raw)
+      if (this.store.get(this.keys.save) !== raw) throw new Error('read-back mismatch')
       const back = readSave(raw, makeScenario)
       const same =
         back.kind === 'ok' &&
@@ -226,7 +238,7 @@ export class SaveSession {
     } catch {
       // Remove only what this attempt wrote, and keep playing in memory. Version 1 stays as it was.
       try {
-        if (this.store.get(SAVE_KEY) === raw) this.store.remove(SAVE_KEY)
+        if (this.store.get(this.keys.save) === raw) this.store.remove(this.keys.save)
       } catch {
         /* nothing more to do */
       }
@@ -268,12 +280,12 @@ export class SaveSession {
     if (this.status === 'blocked' || this.status === 'conflict' || this.status === 'readonly') return this.status
     const raw = encodeSave(scenarioId, variant, batches)
     try {
-      if (this.store.get(SAVE_KEY) !== this.lastRaw) {
+      if (this.store.get(this.keys.save) !== this.lastRaw) {
         this.status = 'conflict'
         return this.status
       }
-      this.store.set(SAVE_KEY, raw)
-      if (this.store.get(SAVE_KEY) !== raw) throw new Error('read-back mismatch')
+      this.store.set(this.keys.save, raw)
+      if (this.store.get(this.keys.save) !== raw) throw new Error('read-back mismatch')
       this.lastRaw = raw
       this.status = 'saved'
     } catch {
@@ -291,15 +303,15 @@ export class SaveSession {
     try {
       // Leave the old save behind first. If that cannot be recorded, a reload would bring it back,
       // so refuse the restart and erase nothing.
-      if (this.store.get(LEGACY_SAVE_KEY) !== null && !this.markLegacyHandled()) return false
-      const current = this.store.get(SAVE_KEY)
+      if (this.keys.migrateLegacy && this.store.get(LEGACY_SAVE_KEY) !== null && !this.markLegacyHandled()) return false
+      const current = this.store.get(this.keys.save)
       if (current !== null) {
         let n = 1
-        while (this.store.get(`${QUARANTINE_PREFIX}${n}`) !== null) n += 1
-        const key = `${QUARANTINE_PREFIX}${n}`
+        while (this.store.get(`${this.keys.quarantinePrefix}${n}`) !== null) n += 1
+        const key = `${this.keys.quarantinePrefix}${n}`
         this.store.set(key, current)
         if (this.store.get(key) !== current) return false
-        this.store.remove(SAVE_KEY)
+        this.store.remove(this.keys.save)
       }
     } catch {
       return false

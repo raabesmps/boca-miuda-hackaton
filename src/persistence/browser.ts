@@ -7,9 +7,8 @@ export interface StoreChoice {
   persistent: boolean
 }
 
-export function chooseStore(): StoreChoice {
+export function chooseStore(probe = 'bocamiuda:v2:probe'): StoreChoice {
   try {
-    const probe = 'bocamiuda:v2:probe'
     window.localStorage.setItem(probe, '1')
     window.localStorage.removeItem(probe)
     return {
@@ -30,12 +29,12 @@ export function chooseStore(): StoreChoice {
  * may write. Without the API we cannot tell, so we allow writing and rely on the
  * stored-copy check in SaveSession.
  */
-export function acquireWriterLock(onLost: () => void): Promise<boolean> {
+export function acquireWriterLock(onLost: () => void, name = 'bocamiuda:v2:writer'): Promise<boolean> {
   const locks = (navigator as Navigator & { locks?: LockManager }).locks
   if (!locks) return Promise.resolve(true)
   return new Promise((resolve) => {
     locks
-      .request('bocamiuda:v2:writer', { ifAvailable: true }, (lock) => {
+      .request(name, { ifAvailable: true }, (lock) => {
         if (!lock) {
           resolve(false)
           return undefined

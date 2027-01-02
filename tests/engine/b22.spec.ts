@@ -326,6 +326,26 @@ describe('D185-D187 correction, reopening and validity', () => {
     expect(s.trust['x1']).toBe(0) // no automatic trust change
   })
 
+  it('BUG-E5-001: a correction declared for one addressee is refused for anyone else who holds the same report', () => {
+    const open = afterPeriodZero()
+    // Without an addressee, both holders can be corrected: the general rule of B2 is unchanged.
+    expect(open.send({ kind: 'correct', target: 'x2', evidence: 'ev-1' }).status).toBe('applied')
+
+    const d = afterPeriodZero(corrective({ corrections: [{ ...rule, addressees: ['x1'] }] }))
+    expect(knowledgeOf(d.engine.state, 'x2').current).toHaveLength(1) // x2 does hold it
+    const before = JSON.stringify(d.engine.state)
+    const logLength = d.engine.log.length
+    expect(d.send({ kind: 'correct', target: 'x2', evidence: 'ev-1' })).toEqual({ status: 'rejected', code: 'NOTHING_TO_CORRECT' })
+    expect(JSON.stringify(d.engine.state)).toBe(before) // nothing spent, nothing recorded, nobody changed
+    expect(d.engine.log).toHaveLength(logLength)
+    d.mustApply({ kind: 'correct', target: 'x1', evidence: 'ev-1' })
+    expect(d.engine.state.corrected['x1|k1']).toBe(true)
+    expect(d.engine.state.corrected['x2|k1']).toBeUndefined()
+    // and once done for the addressee it is not repeated, and still not open to the other
+    expect(d.send({ kind: 'correct', target: 'x1', evidence: 'ev-1' })).toEqual({ status: 'rejected', code: 'ALREADY_CORRECTED' })
+    expect(d.send({ kind: 'correct', target: 'x2', evidence: 'ev-1' })).toEqual({ status: 'rejected', code: 'NOTHING_TO_CORRECT' })
+  })
+
   it('does not reach a different subject, even on the same topic', () => {
     const d = afterPeriodZero(corrective({ corrections: [{ ...rule, subject: 'x2' }] }))
     expect(d.send({ kind: 'correct', target: 'x1', evidence: 'ev-1' })).toEqual({ status: 'rejected', code: 'NOTHING_TO_CORRECT' })
