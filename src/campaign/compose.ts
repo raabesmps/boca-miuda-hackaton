@@ -102,6 +102,7 @@ export function validateCampaign(pkg: CampaignPackage): string[] {
     for (const r of c.addressees ?? []) resident(`correction "${c.id}" addressee`, r)
     if (c.addressees?.length === 0) p.push(`correction "${c.id}": addressees, when declared, cannot be empty`)
   }
+  for (const id of Object.keys(ix.rumorOffers ?? {})) if (!(id in ix.rumors)) p.push(`rumorOffers: unknown rumor "${id}"`)
   const correctionIds = new Set((ix.corrections ?? []).map((c) => c.id))
   for (const id of Object.keys(ix.retractions ?? {})) if (!correctionIds.has(id)) p.push(`retraction: unknown correction "${id}"`)
 
@@ -146,6 +147,7 @@ export function validateCampaign(pkg: CampaignPackage): string[] {
     ...[...objectIds].map(textKeys.object),
     ...ix.asks.flatMap((a) => [a.answerKey, ...questionOf(a.answerKey)]),
     ...ix.helps.flatMap((h) => (h.answerKey ? [h.answerKey, ...questionOf(h.answerKey)] : [])),
+    ...Object.values(ix.rumorOffers ?? {}).map((o) => o.statement),
     ...Object.values(ix.retractions ?? {}).flatMap((r) => [...(r.label ? [r.label] : []), r.statement, r.answer]),
     ...endings.endings.map((e) => textKeys.ending(e.id)),
   ]

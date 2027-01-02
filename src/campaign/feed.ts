@@ -10,6 +10,7 @@ export type FeedLine =
   | { kind: 'help'; who: ResidentId; answerKey?: string }
   | { kind: 'refused'; who: ResidentId; textKey?: string }
   | { kind: 'corrected'; who: ResidentId; statementKey: string; answerKey: string }
+  | { kind: 'planted'; who: ResidentId; statementKey?: string }
   | { kind: 'evidence'; evidence: string }
   | { kind: 'proven'; who: ResidentId }
   | { kind: 'period'; period: number }
@@ -18,7 +19,7 @@ const asQuestion = (answerKey: string): string | undefined => (answerKey.endsWit
 
 export function feedFor(
   batch: Batch,
-  ix: Pick<InteractionsModule, 'refusals' | 'retractions' | 'asks' | 'helps'>,
+  ix: Pick<InteractionsModule, 'refusals' | 'retractions' | 'asks' | 'helps' | 'rumorOffers'>,
   has: (key: string) => boolean,
 ): FeedLine[] {
   const out: FeedLine[] = []
@@ -45,6 +46,11 @@ export function feedFor(
       case 'CorrectionRecorded': {
         const t = ix.retractions?.[e.ruleId]
         if (t) out.push({ kind: 'corrected', who: e.target, statementKey: t.statement, answerKey: t.answer })
+        break
+      }
+      case 'RumorPlanted': {
+        const key = ix.rumorOffers?.[e.rumor]?.statement
+        out.push({ kind: 'planted', who: e.target, ...(key ? { statementKey: key } : {}) })
         break
       }
       case 'EvidenceAcquired':

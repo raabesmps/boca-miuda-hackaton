@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // B3 E5. The interface's pure parts on synthetic data: what a command lets the player read, and a campaign's own save.
 import { describe, expect, it } from 'vitest'
-import { campaignKeys, composeCampaign, feedFor, selectAuthorized, validateCampaign, type Allowlist, type CampaignPackage } from '../../src/campaign'
+import { campaignKeys, composeCampaign, feedFor, offeredRumors, selectAuthorized, validateCampaign, type Allowlist, type CampaignPackage } from '../../src/campaign'
 import { createEngine } from '../../src/engine'
 import { MemoryStore, SaveSession, LEGACY_SAVE_KEY, SAVE_KEY, encodeSave } from '../../src/persistence/save'
 // @ts-expect-error plain ESM fixture without types
@@ -90,5 +90,38 @@ describe('BUG-E5-001: a correction declared for someone', () => {
     expect(validateCampaign(withCorrection(undefined))).toEqual([])
     expect(validateCampaign(withCorrection(['zz'])).join()).toContain('unknown resident "zz"')
     expect(validateCampaign(withCorrection([])).join()).toContain('cannot be empty')
+  })
+})
+
+describe('BUG-E5-002: starting a declared rumor', () => {
+  const offers = ix.rumorOffers
+  it('offers it to someone present, once, costing one action, and only when the package declares what is said', () => {
+    const { e, send } = play()
+    expect(offeredRumors(campaign.scenario, e.state, offers, 'r1').map((o) => o.rumor)).toEqual(['rx-1'])
+    expect(offeredRumors(campaign.scenario, e.state, undefined, 'r1')).toEqual([])
+    const before = e.state.budget
+    const r = send({ kind: 'plantRumor', target: 'r1', rumor: 'rx-1' })
+    if (r.status !== 'applied') throw new Error('not applied')
+    expect(e.state.budget).toBe(before - 1)
+    expect(offeredRumors(campaign.scenario, e.state, offers, 'r1')).toEqual([])
+    expect(feedFor(r.batch, ix, has)).toContainEqual({ kind: 'planted', who: 'r1', statementKey: 'rum.rx1' })
+  })
+  it('is not offered to someone absent, nor to someone whose trust is at its floor', () => {
+    const { e } = play()
+    expect(offeredRumors(campaign.scenario, e.state, offers, 'r3')).toEqual([]) // r3 is elsewhere in the first period
+    const low = { ...e.state, trust: { ...e.state.trust, r1: -2 } }
+    expect(offeredRumors(campaign.scenario, low, offers, 'r1')).toEqual([])
+    expect(offeredRumors(campaign.scenario, low, offers, 'r2').map((o) => o.rumor)).toEqual(['rx-1'])
+  })
+  it('is not offered when no action is left', () => {
+    const { e, send } = play()
+    send({ kind: 'ask', target: 'r1', topic: 't1' })
+    send({ kind: 'examine', object: 'o-2' })
+    expect(e.state.budget === 0 ? offeredRumors(campaign.scenario, e.state, offers, 'r1') : []).toEqual([])
+  })
+  it('rejects an offer for an undeclared rumor at composition', () => {
+    const bad = structuredClone(campaignPackage) as CampaignPackage
+    ;(bad.modules.interactions as { rumorOffers: Record<string, unknown> }).rumorOffers = { nope: { statement: 'rum.rx1' } }
+    expect(() => composeCampaign(selectAuthorized(bad, authorization as Allowlist))).toThrow()
   })
 })

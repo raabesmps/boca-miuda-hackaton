@@ -88,6 +88,8 @@ export interface InteractionsModule {
   omitsOrigin: readonly ResidentId[]
   /** E3-B. The line a resident gives when they decline: by trust (B2) or because of an attributed accusation (B2). Text keys. */
   refusals?: Record<ResidentId, { trust?: string; accusation?: string }>
+  /** BUG-E5-002. What the player says when they start one of the declared rumors, by rumor id. Text key. A rumor without an entry cannot be offered. */
+  rumorOffers?: Record<RumorId, { statement: string }>
   /** E3-B. What the player says and the resident answers when a correction is made, by correction id. Text keys. */
   retractions?: Record<string, { /** What the player chooses, as an option. */ label?: string; statement: string; answer: string }>
   /** E3-B. The free greeting a resident gives on presence. Text keys. Three keys are morning, afternoon and night of the day (D249). */

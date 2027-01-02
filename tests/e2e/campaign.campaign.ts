@@ -273,3 +273,22 @@ test('orientations come on the first relevant moment, can be dismissed, and stay
   await page.getByText('Como jogar').click()
   await expect(page.getByText('ações limitadas')).toBeVisible()
 })
+
+test('a declared rumor is offered with what is said and its cost, costs one action, and can be started only once', async ({ page }) => {
+  await newGame(page)
+  const all = page.getByTestId('rumor-offer')
+  await expect(all).toHaveCount(2) // two residents here, one declared rumor each
+  const offer = all.first()
+  await expect(offer).toContainText('Você diria: [pt] rum.rx1') // the content is shown before the action
+  await expect(offer.getByRole('button')).toContainText('· 1 ação') // and so is the cost
+  expect(await budget(page)).toBe(2)
+  await offer.getByRole('button').dblclick() // a double click is one action
+  await expect(page.getByText('Você disse isso a [pt] resident.r1.')).toBeVisible()
+  expect(await budget(page)).toBe(1)
+  await expect(all).toHaveCount(0) // once each, with anyone
+  const n = await batches(page)
+  await page.reload()
+  await btn(page, 'Continuar').click()
+  expect(await budget(page)).toBe(1)
+  expect(await batches(page)).toBe(n)
+})

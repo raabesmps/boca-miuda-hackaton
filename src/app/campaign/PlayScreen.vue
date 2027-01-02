@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { availability, dayPart, figureLines, greetingKey, offeredCorrections, presenceAt } from '../../campaign'
+import { availability, dayPart, figureLines, greetingKey, offeredCorrections, offeredRumors, presenceAt } from '../../campaign'
 import type { CommandBody } from '../../engine'
 import type { CampaignSession } from './useCampaign'
 import { useTx } from './texts'
@@ -41,6 +41,11 @@ const corrections = computed(() => {
   return residentsHere.value.flatMap((r) =>
     offeredCorrections(props.s.campaign.scenario, props.s.engine.state, m.interactions.retractions, r).map((c) => ({ ...c, label: tx(c.label) || tx(c.statement) })),
   )
+})
+
+const rumors = computed(() => {
+  void props.s.tick.value
+  return residentsHere.value.flatMap((r) => offeredRumors(props.s.campaign.scenario, props.s.engine.state, m.interactions.rumorOffers, r))
 })
 
 // D244, D249. One free remark at a time, closed by the player. Nothing here is sent to the engine.
@@ -147,6 +152,12 @@ const sceneText = (id: string) => {
           <button v-for="c in corrections.filter((x) => x.target === r)" :key="c.id" type="button" :disabled="!canAct" @click="act($event, { kind: 'correct', target: c.target, evidence: c.evidence })">
             {{ c.label }} · {{ cost(1) }}
           </button>
+          <div v-for="o in rumors.filter((x) => x.target === r)" :key="o.rumor" class="rumor-offer" data-testid="rumor-offer">
+            <p class="muted">{{ t('camp.rumorSay') }} {{ tx(o.statement) }}</p>
+            <button type="button" :disabled="!canAct" @click="act($event, { kind: 'plantRumor', target: o.target, rumor: o.rumor })">
+              {{ t('camp.rumorTell', { who: tx(`resident.${r}`) }) }} · {{ cost(1) }}
+            </button>
+          </div>
         </div>
       </li>
       <li v-for="f in presence.ambient" :key="f">
@@ -210,6 +221,10 @@ const sceneText = (id: string) => {
       <div v-else-if="l.kind === 'corrected'" class="bubble">
         <p class="muted">{{ tx(l.statementKey) }}</p>
         <p><strong>{{ tx(`resident.${l.who}`) }}:</strong> {{ tx(l.answerKey) }}</p>
+      </div>
+      <div v-else-if="l.kind === 'planted'" class="bubble">
+        <p v-if="l.statementKey" class="muted">{{ tx(l.statementKey) }}</p>
+        <p>{{ t('camp.rumorTold', { who: tx(`resident.${l.who}`) }) }}</p>
       </div>
       <p v-else-if="l.kind === 'evidence'">{{ t('camp.gotEvidence', { evidence: tx(`evidence.${l.evidence}`) }) }}</p>
       <p v-else-if="l.kind === 'proven'">{{ t('camp.proven', { who: tx(`resident.${l.who}`) }) }}</p>

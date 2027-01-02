@@ -58,3 +58,31 @@ export function offeredCorrections(
   }
   return out
 }
+
+export interface OfferedRumor {
+  rumor: string
+  target: ResidentId
+  statement: string
+}
+
+/**
+ * BUG-E5-002. The rumors the player may start with a resident now. Eligibility is whatever the engine would accept
+ * (the rumor is declared and unused, the resident is here and trusts enough, an action is left) and the package
+ * declares what is said. Nothing is sent or spent here, and nothing signals whether the choice is wise.
+ */
+export function offeredRumors(
+  scenario: Scenario,
+  state: GameState,
+  offers: Record<string, { statement: string }> | undefined,
+  target: ResidentId,
+): OfferedRumor[] {
+  const out: OfferedRumor[] = []
+  for (const rumor of Object.keys(scenario.rumors)) {
+    const offer = offers?.[rumor]
+    if (!offer) continue
+    const d = decide(scenario, state, { kind: 'plantRumor', target, rumor, commandId: 'offer', context: { period: state.period } })
+    if (!d.ok) continue
+    out.push({ rumor, target, statement: offer.statement })
+  }
+  return out
+}
