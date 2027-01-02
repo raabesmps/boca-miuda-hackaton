@@ -90,6 +90,11 @@ test('a new game reaches the credits: introduction, investigation, review, decis
   await expect(autopsy).toContainText('Examinou [pt] object.o-2 e obteve [pt] evidence.ev-2 ([pt] place.p2).')
   await expect(autopsy).toContainText('Examinou [pt] object.o-3 e obteve [pt] evidence.ev-3 ([pt] place.p3).')
   await expect(autopsy).not.toContainText('Uma ação gasta')
+  // BUG-E5-005: the gathered evidence names what it is, and each perceived scene says where, who and what was heard.
+  await expect(autopsy).toContainText('[pt] evidence.ev-1') // the initial evidence is listed too
+  await expect(autopsy).not.toContainText(/^[^(\n]*: Você viu e ouviu\.?$/m)
+  // BUG-E5-006: the last decision carries what was confirmed and the conditions that held, and nothing else.
+  await expect(autopsy).toContainText('condição do desfecho')
 
   // Reload: the decision is read back, never repeated, and the rehearsal's save was never touched.
   const before = await stored(page, SAVE)

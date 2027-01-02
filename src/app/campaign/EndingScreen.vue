@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { buildAutopsy, epiloguesFor, type AutopsyItem } from '../../campaign'
+import { buildAutopsy, confirmationFor, epiloguesFor, pronouncementBlocks, type AutopsyItem } from '../../campaign'
 import type { CampaignSession } from './useCampaign'
 import { useTx } from './texts'
 
@@ -30,12 +30,32 @@ const next = () => to(order[Math.min(order.indexOf(step.value) + 1, order.length
 const showAutopsy = ref(false)
 const autopsy = computed(() => {
   void props.s.tick.value
-  return buildAutopsy(f, props.s.engine.log, props.s.engine.state, props.s.campaign.scenario.startPlace)
+  return buildAutopsy(f, props.s.engine.log, props.s.engine.state, { startPlace: props.s.campaign.scenario.startPlace, initialEvidence: props.s.campaign.scenario.initialEvidence })
 })
 const name = (r?: string[]) => (r ?? []).map((x) => tx(`resident.${x}`)).join(' → ')
 function line(i: AutopsyItem): string {
   const text = body(i)
   return i.period === undefined ? text : `${t(`camp.day.${Math.floor(i.period / 3)}`)}, ${t(`camp.part.${i.period % 3}`)}: ${text}`
+}
+/** BUG-E5-006. The pronouncement or the suspension that was really confirmed, as the player read it. */
+function confirmedText(i: AutopsyItem): string[] {
+  const fin = props.s.engine.state.final
+  if (!fin) return []
+  if (i.kind === 'announce' && fin.kind === 'announce') return pronouncementBlocks(f, fin).map(tx).filter(Boolean)
+  if (i.kind === 'suspend') return confirmationFor(f, 'suspend').lines.map(tx).filter(Boolean)
+  return []
+}
+/** BUG-E5-005. What a perceived gathering was, from what the player's own notebook recorded of it. */
+function sceneLine(i: AutopsyItem): string {
+  const d = i.detail ?? {}
+  const how = t(d['seen'] && d['heard'] ? 'camp.seenHeard' : d['seen'] ? 'camp.seenOnly' : 'camp.heardOnly')
+  const rec = props.s.nbView.value.scenes.find((s) => s.id === d['id'])
+  if (!rec) return how
+  const quote = (rec.lines ?? []).map((l) => tx(l.key)).find(Boolean) ?? ''
+  const short = quote.length > 60 ? `${quote.slice(0, 60).trimEnd()}…` : quote
+  const who = rec.identified && rec.participants ? rec.participants.map((p) => tx(`resident.${p}`)).join(' · ') : ''
+  const detail = [who, short ? `“${short}”` : ''].filter(Boolean).join(' · ')
+  return `${tx(`place.${rec.place}`)}${detail ? ` (${detail})` : ''} — ${how}`
 }
 function actionLine(i: AutopsyItem, who: string, place: string): string {
   const d = i.detail ?? {}
@@ -90,7 +110,9 @@ function body(i: AutopsyItem): string {
     case 'confirmation':
       return t('camp.autopsy.confirmation', { who })
     case 'scene':
-      return t(d['seen'] && d['heard'] ? 'camp.seenHeard' : d['seen'] ? 'camp.seenOnly' : 'camp.heardOnly')
+      return sceneLine(i)
+    case 'reason':
+      return d['type'] === 'evidence' ? t('camp.autopsy.reason.evidence', { evidence: tx(`evidence.${d['id']}`) }) : d['type'] === 'confirmation' ? t('camp.autopsy.reason.confirmation', { who: who || '—' }) : t('camp.autopsy.reason.choice')
     case 'announce':
     case 'suspend':
       return `${tx(`ending.${d['ending']}`)}`
@@ -138,7 +160,12 @@ const sectionKeys = computed(() => autopsy.value?.sections ?? [])
         <p>{{ tx(autopsy.intro) }}</p>
         <div v-for="(sec, i) in sectionKeys" :key="i">
           <h4>{{ tx(sec.title) }}</h4>
-          <ul v-if="sec.items.length"><li v-for="(it, j) in sec.items" :key="j">{{ line(it) }}</li></ul>
+          <ul v-if="sec.items.length">
+            <li v-for="(it, j) in sec.items" :key="j">
+              {{ line(it) }}
+              <template v-if="confirmedText(it).length"><span class="sr-only">: </span><span v-for="(p, k) in confirmedText(it)" :key="k" class="line" style="display: block">{{ p }}</span></template>
+            </li>
+          </ul>
           <p v-else class="muted">{{ t('camp.nothingYet') }}</p>
         </div>
       </div>

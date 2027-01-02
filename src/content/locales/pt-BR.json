@@ -283,6 +283,11 @@
         "correct": "Fez uma correção a {who} ({place}).",
         "rumor": "Disse a {who}: {what} ({place}).",
         "rumorBare": "Levou um relato a {who} ({place})."
+      },
+      "reason": {
+        "evidence": "Prova reunida que pesou no desfecho: {evidence}.",
+        "confirmation": "Confirmação de {who} que pesou no desfecho.",
+        "choice": "A decisão que você confirmou, acima, é condição do desfecho."
       }
     },
     "opening": "Abertura",

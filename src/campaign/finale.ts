@@ -2,7 +2,7 @@
 // E4 (D256-D264). Pure reads over the log and the final record: the pronouncement, the epilogues and the autopsy.
 // Nothing here sends a command, emits an event or changes the game.
 import { holds } from '../engine'
-import type { Batch, FinalChoice, GameEvent, GameState, ResidentId } from '../engine'
+import type { Batch, Condition, FinalChoice, GameEvent, GameState, ResidentId } from '../engine'
 import type { FinaleModule } from './contracts'
 
 /** D257. The five blocks of the chosen announcement, in order, as text keys. The same choice always gives the same blocks. */
@@ -65,12 +65,15 @@ export interface Autopsy {
  * sources that were omitted and the real consequences. It never shows what the player did not reach, a grade, a count of
  * right answers or a judgement. Only after the final decision; reading it changes nothing.
  */
-export function buildAutopsy(f: FinaleModule, batches: readonly Batch[], state: GameState, startPlace?: string): Autopsy | null {
+export function buildAutopsy(f: FinaleModule, batches: readonly Batch[], state: GameState, ctx: { startPlace?: string; initialEvidence?: readonly string[] } = {}): Autopsy | null {
   if (!state.final) return null
+  const startPlace = ctx.startPlace
   const actions: AutopsyItem[] = []
   const paths: AutopsyItem[] = []
   const effects: AutopsyItem[] = []
-  const gathered: AutopsyItem[] = []
+  // BUG-E5-005. What the player held from the start is part of what they gathered (the recorded message).
+  const gathered: AutopsyItem[] = (ctx.initialEvidence ?? []).map((id) => ({ kind: 'evidence', period: 0, detail: { id, initial: true } }))
+  const confirmedBy = new Map<string, ResidentId>()
   let period = 0
   const seen: GameEvent[] = []
   for (const b of batches) for (const e of b.events) seen.push(e)
@@ -166,11 +169,16 @@ export function buildAutopsy(f: FinaleModule, batches: readonly Batch[], state: 
         gathered.push({ kind: 'evidence', period, detail: { id: e.evidence } })
         break
       case 'ConfirmationRecorded':
+        confirmedBy.set(e.id, e.source)
         gathered.push({ kind: 'confirmation', period, who: [e.source], detail: { id: e.id } })
         break
-      case 'SceneWitnessed':
-        gathered.push({ kind: 'scene', period, detail: { id: e.scene, seen: e.seen, heard: e.heard } })
+      case 'SceneWitnessed': {
+        // Seeing and hearing the same gathering may be recorded separately: it is one entry, with both.
+        const same = gathered.find((g) => g.kind === 'scene' && g.detail?.['id'] === e.scene)
+        if (same?.detail) same.detail = { ...same.detail, seen: Boolean(same.detail['seen']) || e.seen, heard: Boolean(same.detail['heard']) || e.heard }
+        else gathered.push({ kind: 'scene', period, detail: { id: e.scene, seen: e.seen, heard: e.heard } })
         break
+      }
     }
   }
   const fin = state.final
@@ -183,6 +191,7 @@ export function buildAutopsy(f: FinaleModule, batches: readonly Batch[], state: 
         ...(fin.kind === 'announce' ? { author: fin.author, destination: fin.destination, originals: fin.originals } : {}),
       },
     },
+    ...reasonsFor(f, state, confirmedBy),
   ]
   const [t0, t1, t2, t3, t4] = f.autopsy.sections
   return {
@@ -196,4 +205,24 @@ export function buildAutopsy(f: FinaleModule, batches: readonly Batch[], state: 
       { title: t4, items: last },
     ],
   }
+}
+
+/**
+ * BUG-E5-006 (D264). The conditions that really decided the ending: the leaves of the rule that held, and only those.
+ * Branches of an 'any' that did not hold, rules of higher priority that failed and the alternatives not lived are never shown.
+ */
+function reasonsFor(f: FinaleModule, state: GameState, confirmedBy: ReadonlyMap<string, ResidentId>): AutopsyItem[] {
+  const hit = [...f.rules.resolutions].sort((a, b) => a.priority - b.priority).find((r) => holds(r.when, state))
+  if (!hit) return []
+  const out: AutopsyItem[] = []
+  const walk = (c: Condition): void => {
+    if ('all' in c) c.all.forEach(walk)
+    else if ('any' in c) c.any.filter((x) => holds(x, state)).forEach(walk)
+    else if ('evidence' in c) for (const id of c.evidence) out.push({ kind: 'reason', detail: { type: 'evidence', id } })
+    else if ('confirmation' in c) for (const id of c.confirmation) out.push({ kind: 'reason', ...(confirmedBy.has(id) ? { who: [confirmedBy.get(id)!] } : {}), detail: { type: 'confirmation', id } })
+    else if ('choice' in c) out.push({ kind: 'reason', detail: { type: 'choice' } })
+  }
+  walk(hit.when)
+  // the same evidence or decision named twice by the rule is shown once
+  return out.filter((x, i) => out.findIndex((y) => JSON.stringify(y) === JSON.stringify(x)) === i)
 }

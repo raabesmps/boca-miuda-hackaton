@@ -283,6 +283,11 @@
         "correct": "Made a correction to {who} ({place}).",
         "rumor": "Told {who}: {what} ({place}).",
         "rumorBare": "Took a report to {who} ({place})."
+      },
+      "reason": {
+        "evidence": "Evidence you held that counted towards the ending: {evidence}.",
+        "confirmation": "Confirmation from {who} that counted towards the ending.",
+        "choice": "The decision you confirmed, above, is a condition of the ending."
       }
     },
     "opening": "Opening",

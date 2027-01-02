@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // B3 E5. The interface's pure parts on synthetic data: what a command lets the player read, and a campaign's own save.
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { buildAutopsy, campaignKeys, composeCampaign, describeRefs, encounterMarkers, feedFor, heardKeys, offeredRumors, type NotebookView, selectAuthorized, validateCampaign, type Allowlist, type CampaignPackage } from '../../src/campaign'
 import { createEngine } from '../../src/engine'
@@ -168,7 +169,7 @@ describe('BUG-E5-004: the autopsy rebuilds the actions that were really done', (
   }
   it('says what each action was, to whom, about what and where, instead of a generic spend', () => {
     const w = finished()
-    const items = buildAutopsy(fm, w.e.log, w.e.state, campaign.scenario.startPlace)!.sections[0]!.items
+    const items = buildAutopsy(fm, w.e.log, w.e.state, { startPlace: campaign.scenario.startPlace, initialEvidence: campaign.scenario.initialEvidence })!.sections[0]!.items
     expect(items.map((i) => ({ act: i.detail?.['act'], who: i.who, place: i.place }))).toEqual([
       { act: 'ask', who: ['r1'], place: 'p1' },
       { act: 'present', who: ['r2'], place: 'p1' },
@@ -246,5 +247,50 @@ describe('D265: the public marker of a private encounter', () => {
     expect(encounterMarkers(e.log)).toHaveLength(1)
     const re = createEngine(e.scenario, e.log)
     expect(encounterMarkers(re.log)).toEqual(encounterMarkers(e.log))
+  })
+})
+
+describe('BUG-E5-005 / BUG-E5-006: the autopsy names what was perceived and what the last decision rested on', () => {
+  const fm = campaign.modules.finale!
+  const ctx = { startPlace: campaign.scenario.startPlace, initialEvidence: campaign.scenario.initialEvidence }
+  const ended = (how: 'suspend') => {
+    const w = play()
+    w.send({ kind: 'ask', target: 'r1', topic: 't1' })
+    w.send({ kind: 'examine', object: 'o-2' })
+    for (let i = 0; i < 12 && w.e.state.final === undefined; i++) {
+      if (how === 'suspend' && w.send({ kind: 'suspend' }).status === 'applied') break
+      if (w.e.state.final === undefined) w.send({ kind: 'endPeriod', confirmation: w.e.quoteEndPeriod() })
+    }
+    expect(w.e.state.final).toBeDefined()
+    return w
+  }
+  it('lists the initial evidence among the gathered ones, as a distinct item', () => {
+    const w = ended('suspend')
+    const a = buildAutopsy(fm, w.e.log, w.e.state, ctx)!
+    const ev = a.sections.flatMap((s) => s.items).filter((i) => i.kind === 'evidence')
+    expect(ev.some((i) => i.detail?.['initial'] === true)).toBe(true)
+    for (const id of campaign.scenario.initialEvidence ?? []) expect(ev.some((i) => i.detail?.['id'] === id)).toBe(true)
+  })
+  it('the last section carries the decision itself and only reasons that hold, never an alternative that failed', () => {
+    const w = ended('suspend')
+    const a = buildAutopsy(fm, w.e.log, w.e.state, ctx)!
+    const last = a.sections[a.sections.length - 1]!.items
+    expect(last[0]!.kind === 'suspend' || last[0]!.kind === 'announce').toBe(true)
+    const json = JSON.stringify(last.slice(1))
+    expect(json).not.toMatch(/"(alternative|failed|score|grade)"/)
+    for (const r of last.slice(1)) expect(r.kind).toBe('reason')
+  })
+  it('each scene appears once, with what was seen and what was heard together', () => {
+    const w = ended('suspend')
+    const a = buildAutopsy(fm, w.e.log, w.e.state, ctx)!
+    const scenes = a.sections.flatMap((s) => s.items).filter((i) => i.kind === 'scene')
+    const ids = scenes.map((i) => i.detail?.['id'])
+    expect(new Set(ids).size).toBe(ids.length)
+  })
+  it('both locales carry the reason texts', () => {
+    for (const l of ['pt-BR', 'en'] as const) {
+      const j = JSON.parse(readFileSync(`src/content/locales/${l}.json`, 'utf8'))
+      for (const k of ['evidence', 'confirmation', 'choice']) expect(j.camp.autopsy.reason[k]).toBeTruthy()
+    }
   })
 })
