@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // B3 E5. The interface's pure parts on synthetic data: what a command lets the player read, and a campaign's own save.
 import { describe, expect, it } from 'vitest'
-import { campaignKeys, composeCampaign, feedFor, selectAuthorized, type Allowlist, type CampaignPackage } from '../../src/campaign'
+import { campaignKeys, composeCampaign, feedFor, selectAuthorized, validateCampaign, type Allowlist, type CampaignPackage } from '../../src/campaign'
 import { createEngine } from '../../src/engine'
 import { MemoryStore, SaveSession, LEGACY_SAVE_KEY, SAVE_KEY, encodeSave } from '../../src/persistence/save'
 // @ts-expect-error plain ESM fixture without types
@@ -75,5 +75,20 @@ describe("a campaign's own save (D195)", () => {
     expect(c.restart()).toBe(true)
     expect(store.get(`${keys.quarantinePrefix}1`)).toBe('{"app":"boca-miuda","version":99}')
     expect(encodeSave(campaign.id, { omitsOrigin: [] }, [])).toContain(campaign.id)
+  })
+})
+
+describe('BUG-E5-001: a correction declared for someone', () => {
+  const withCorrection = (addressees: string[] | undefined) => {
+    const pkg = JSON.parse(JSON.stringify(campaignPackage)) as CampaignPackage
+    pkg.modules.interactions!.corrections = [{ id: 'k', evidence: 'ev-2', topic: 't1', ...(addressees ? { addressees } : {}) }]
+    pkg.modules.interactions!.retractions = { k: { statement: 'dlg.t1.question', answer: 'dlg.t1.answer' } }
+    return pkg
+  }
+  it('accepts an addressee that exists, and refuses an unknown or an empty one', () => {
+    expect(validateCampaign(withCorrection(['r1']))).toEqual([])
+    expect(validateCampaign(withCorrection(undefined))).toEqual([])
+    expect(validateCampaign(withCorrection(['zz'])).join()).toContain('unknown resident "zz"')
+    expect(validateCampaign(withCorrection([])).join()).toContain('cannot be empty')
   })
 })

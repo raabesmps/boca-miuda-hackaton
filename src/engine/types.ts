@@ -197,6 +197,11 @@ export interface CorrectionRule {
   claim?: string
   /** The identity of the corrective variant this rule creates. Defaults to the rule id. */
   variant?: string
+  /**
+   * BUG-E5-001. Who the player may offer this correction to. Absent: any resident who holds a covered report, as before.
+   * A retraction is said to one person; without this, anyone who happened to hold the report could be "corrected" with it.
+   */
+  addressees?: readonly ResidentId[]
 }
 
 /** An action residents who are present can see. They see the act, not its content. */

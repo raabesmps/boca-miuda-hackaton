@@ -236,7 +236,7 @@ export function decide(scenario: Scenario, state: GameState, cmd: Command): Deci
       if (!state.evidence.includes(cmd.evidence)) return reject('MISSING_EVIDENCE')
       const rule = scenario.blocks.find((b) => b.resident === cmd.target && b.clearedBy === cmd.evidence)
       const blockApplies = !!rule && !!state.blocks[cmd.target]
-      const rules = (scenario.corrections ?? []).filter((c) => c.evidence === cmd.evidence)
+      const rules = (scenario.corrections ?? []).filter((c) => c.evidence === cmd.evidence && (c.addressees === undefined || c.addressees.includes(cmd.target)))
       const open = rules.filter((c) => !state.corrected[`${cmd.target}|${c.id}`] && coveredBy(state, cmd.target, c).length > 0)
       if (!blockApplies && open.length === 0)
         return reject(rules.some((c) => state.corrected[`${cmd.target}|${c.id}`]) ? 'ALREADY_CORRECTED' : 'NOTHING_TO_CORRECT')

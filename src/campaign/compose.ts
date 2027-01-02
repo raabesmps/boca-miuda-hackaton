@@ -97,7 +97,11 @@ export function validateCampaign(pkg: CampaignPackage): string[] {
   }
   for (const c of ix.consequences ?? []) if (!bonds.has(c.bond)) p.push(`consequence: unknown bond "${c.bond}"`)
   for (const i of ix.interpretations ?? []) obj(`interpretation "${i.id}"`, i.observed.object)
-  for (const c of ix.corrections ?? []) evid(`correction "${c.id}"`, c.evidence)
+  for (const c of ix.corrections ?? []) {
+    evid(`correction "${c.id}"`, c.evidence)
+    for (const r of c.addressees ?? []) resident(`correction "${c.id}" addressee`, r)
+    if (c.addressees?.length === 0) p.push(`correction "${c.id}": addressees, when declared, cannot be empty`)
+  }
   const correctionIds = new Set((ix.corrections ?? []).map((c) => c.id))
   for (const id of Object.keys(ix.retractions ?? {})) if (!correctionIds.has(id)) p.push(`retraction: unknown correction "${id}"`)
 
