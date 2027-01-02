@@ -17,7 +17,8 @@
     "typecheck": "vue-tsc --noEmit",
     "lint": "eslint .",
     "test": "node scripts/test.mjs",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "build:campaign-fixture": "node scripts/build-campaign-fixture.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
