@@ -12,3 +12,4 @@ export type { Perceived, PerceptionReason, Interaction, Availability, Availabili
 export * from './notebook'
 export * from './investigation'
 export * from './finale'
+export * from './feed'

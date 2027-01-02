@@ -42,7 +42,7 @@ describe('D191 the inspector is not in the normal production bundle', () => {
   }, 60_000)
 
   it('the application reaches it only through the build-time flag and a dynamic import', () => {
-    for (const f of ['src/app/App.vue', 'src/app/useGame.ts']) {
+    for (const f of ['src/app/RehearsalApp.vue', 'src/app/useGame.ts']) {
       const src = readFileSync(f, 'utf8')
       expect(src, f).not.toMatch(/^import [^(\n]*from ['"]\.\.\/inspector\//m)
       expect(src, f).toMatch(/__INSPECTOR__ \?/)

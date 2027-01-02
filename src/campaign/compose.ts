@@ -23,6 +23,8 @@ export interface Campaign {
   scenario: Scenario
   texts: TextCatalogue
   endings: readonly { id: string; priority: number }[]
+  /** The validated modules the interface reads: schedule, ambient figures, notebook, finale. Rules stay in `scenario`. */
+  modules: CampaignModules
 }
 
 export const CAMPAIGN_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/
@@ -231,5 +233,5 @@ export function composeCampaign(pkg: CampaignPackage): Campaign {
   }
   const more = validateScenario(scenario)
   if (more.length > 0) throw new CampaignError(more)
-  return { id: pkg.id, scenario, texts: pkg.texts as TextCatalogue, endings: m.endings.endings }
+  return { id: pkg.id, scenario, texts: pkg.texts as TextCatalogue, endings: m.endings.endings, modules: m }
 }
