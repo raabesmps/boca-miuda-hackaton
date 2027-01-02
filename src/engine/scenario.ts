@@ -93,6 +93,21 @@ function validateInvestigation(sc: Scenario): string[] {
   }
   for (const [name, c] of Object.entries(sc.criteria ?? {})) checkCondition(`criterion "${name}"`, c)
 
+  // E4: the closing decision.
+  const fin = sc.finale
+  if (fin) {
+    for (const a of fin.authors) if (!sc.active.includes(a)) p.push(`finale: author "${a}" is not active`)
+    checkCondition('finale disclose', fin.disclose)
+    checkCondition('finale transmit', fin.transmit)
+    if (fin.resolutions.length === 0) p.push('finale: no resolution declared')
+    const pr = fin.resolutions.map((r) => r.priority)
+    if (new Set(pr).size !== pr.length) p.push('finale: two resolutions share a priority')
+    for (const r of fin.resolutions) checkCondition(`finale resolution "${r.variant}"`, r.when)
+    const last = [...fin.resolutions].sort((a, b) => a.priority - b.priority).at(-1)
+    if (last && !('all' in last.when && last.when.all.length === 0)) p.push('finale: the last resolution must hold always')
+    if (!sc.closingPeriods || sc.closingPeriods < sc.periods) p.push('finale: the last period must close (closingPeriods = periods)')
+  }
+
   // D222: the essential material route never rests on trust or cooperation.
   const givenFree = new Set([...sc.initialEvidence, ...(sc.grants ?? []).map((g) => g.evidence)])
   const reach = (e: string, seen: Set<string>, helpOk: boolean): boolean => {

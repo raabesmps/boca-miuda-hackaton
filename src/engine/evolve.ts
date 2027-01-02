@@ -173,6 +173,10 @@ export function evolve(state: GameState, ev: GameEvent): GameState {
     case 'AccountLearned':
       s.accounts[`${ev.topic}|${ev.source}`] = true
       break
+    case 'FinalConfirmed':
+      if (s.final) throw new ReplayError('final decision recorded twice')
+      s.final = ev.record
+      break
     case 'SceneWitnessed':
       if (ev.seen) s.witnessed[`${ev.scene}|seen`] = true
       if (ev.heard) s.witnessed[`${ev.scene}|heard`] = true

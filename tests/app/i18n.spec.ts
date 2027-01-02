@@ -50,6 +50,7 @@ describe('locales', () => {
       'UNKNOWN_PLACE', 'NOT_PRESENT', 'WRONG_PLACE', 'UNKNOWN_TOPIC', 'UNKNOWN_OBJECT', 'OBJECT_LOCKED', 'ALREADY_HAVE',
       'MISSING_EVIDENCE', 'TRUST_TOO_LOW', 'NO_BUDGET', 'CONTEXT_CHANGED', 'STALE_CONFIRMATION', 'NO_CLOSING',
       'NOTHING_TO_CORRECT', 'UNKNOWN_RUMOR', 'RUMOR_USED', 'UNKNOWN_RESIDENT', 'NO_HELP_AVAILABLE', 'ALREADY_CORRECTED',
+      'NOT_FINAL', 'ALREADY_FINAL', 'CHOICE_INVALID', 'OPTION_UNAVAILABLE',
     ]
     // Guard against a new code being added to the engine without a message.
     const declared = [...readFileSync('src/engine/types.ts', 'utf8').match(/export type RejectCode =([\s\S]*?)\n\n/)![1]!.matchAll(/'([A-Z_]+)'/g)].map((m) => m[1]!)

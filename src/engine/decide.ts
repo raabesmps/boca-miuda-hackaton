@@ -3,6 +3,7 @@ import { TRUST_DISPROVED_LIE, TRUST_MAX, TRUST_MIN, TRUST_PROVEN_FACT } from './
 import { planClosing } from './closing'
 import { evolve } from './evolve'
 import { holds } from './condition'
+import { checkChoice, resolveFinal } from './finale'
 import { coveredBy, knowledgeOf, supersededOnArrival } from './knowledge'
 import type {
   AccessCondition,
@@ -105,7 +106,21 @@ function changeTrust(em: Emitter, resident: ResidentId, delta: number, reason: '
 
 export function decide(scenario: Scenario, state: GameState, cmd: Command): Decision {
   if (cmd.context.period !== state.period) return reject('CONTEXT_CHANGED')
-  // D225: after the last closing only review remains, and review takes no action.
+  // D225: after the last closing only review remains, and review takes no action. E4: but the one decision may be taken.
+  if (cmd.kind === 'announce' || cmd.kind === 'suspend') {
+    const f = scenario.finale
+    if (!f) return reject('NO_BUDGET')
+    if (!state.closed) return reject('NOT_FINAL')
+    if (state.final) return reject('ALREADY_FINAL')
+    if (cmd.kind === 'announce') {
+      const bad = checkChoice(f, state, cmd.choice)
+      if (bad) return reject(bad)
+    }
+    // Free, without time passing: one event, and the ending is decided by the recorded facts alone.
+    const em = new Emitter(state, cmd.commandId)
+    em.emit({ type: 'FinalConfirmed', record: resolveFinal(f, state, cmd.kind === 'announce' ? { kind: 'announce', choice: cmd.choice } : { kind: 'suspend' }) })
+    return { ok: true, events: em.events, state: em.state }
+  }
   if (state.closed) return reject('NO_BUDGET')
   const em = new Emitter(state, cmd.commandId)
   witness(scenario, em)

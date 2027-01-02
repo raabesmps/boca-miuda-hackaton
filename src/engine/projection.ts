@@ -51,6 +51,8 @@ export interface PublicView {
   demoComplete: boolean
   /** D225: the last period has closed; only review remains. */
   closed?: true
+  /** E4: the decision taken, once it is. Absent before, so earlier projections are unchanged. */
+  final?: { kind: 'announce' | 'suspend'; ending: string; variant: string }
   /** What the player can attempt right now. Availability, never outcomes. */
   actions: {
     places: PlaceId[]
@@ -123,6 +125,7 @@ export function publicView(scenario: Scenario, state: GameState, batches: readon
     demoComplete: isDemoComplete(scenario, state, batches),
     // Present only after the last closing, so every earlier projection is byte for byte what it was.
     ...(state.closed ? { closed: true as const } : {}),
+    ...(state.final ? { final: { ending: state.final.ending, variant: state.final.variant, kind: state.final.kind } } : {}),
     log,
     canEndPeriod: closes && state.budget > 0,
     endPeriodCost: state.budget,

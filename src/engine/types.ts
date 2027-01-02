@@ -28,6 +28,25 @@ export type Party = ResidentId | typeof PLAYER
  */
 export type KnowledgeMode = 'observed' | 'heard' | 'inferred' | 'hypothesis' | 'confirmed' | 'unspecified'
 
+/** E4 (D256). The composed announcement. Nothing is preselected. */
+export interface FinalChoice {
+  /** Whom the announcement names as the author of the tape, or nobody. */
+  author: ResidentId | 'none'
+  destination: 'preserve' | 'disclose'
+  originals: 'transmit' | 'hold'
+}
+
+/** E4 (D256-D260). What may be chosen at the end and how a choice is resolved. */
+export interface FinaleRules {
+  /** Residents the announcement may name. Naming someone needs no proof. */
+  authors: readonly ResidentId[]
+  /** What the player must hold to disclose the destination / to broadcast the originals. */
+  disclose: Condition
+  transmit: Condition
+  /** Checked in ascending priority; the first whose condition holds wins. One must always hold. */
+  resolutions: readonly { ending: string; variant: string; priority: number; when: Condition }[]
+}
+
 export interface AskRule {
   target: ResidentId
   topic: TopicId
@@ -54,6 +73,12 @@ export type Condition =
   | { account: { topic: TopicId; from?: readonly ResidentId[] } }
   /** E3-B.1 (D250). The player legitimately saw or heard an encounter scene. Ambient talk never becomes a clue; this only records what was perceived. */
   | { witnessed: { scene: string; as: 'seen' | 'heard' } }
+  /** E4. What was decided at the end; false while nothing has been. Fields omitted are not compared. */
+  | { choice: Partial<FinalChoice> & { kind?: 'announce' | 'suspend'; ending?: string; variant?: string } }
+  | { not: Condition }
+  /** E4. A correction rule was accepted by this resident / a resident is technically blocked now. */
+  | { corrected: { resident: ResidentId; rule: string } }
+  | { blocked: ResidentId }
   | { all: readonly Condition[] }
   | { any: readonly Condition[] }
 
@@ -219,6 +244,8 @@ export interface Scenario {
   /** E3-B. Named combined criteria over knowledge, read later (for example by the ending rules). */
   criteria?: Record<string, Condition>
   /** E3-B.1. What can be perceived at each encounter, already resolved by the campaign: whether it can be seen and whether it can be heard. */
+  /** E4. The closing announcement or its suspension, once the last period has closed. */
+  finale?: FinaleRules
   scenes?: readonly { id: string; period: number; slot: number; seen: boolean; heard: boolean }[]
 }
 
@@ -306,7 +333,11 @@ export interface GameState {
   accounts: Record<string, true>
   /** E3-B.1: scenes the player perceived at closing, keyed `scene|seen` and `scene|heard`. */
   witnessed: Record<string, true>
+  /** E4: the one final decision, once taken. */
+  final?: FinalRecord
 }
+
+export type FinalRecord = ({ kind: 'announce' } & FinalChoice | { kind: 'suspend' }) & { ending: string; variant: string }
 
 // --------------------------------------------------------------- commands
 
@@ -332,6 +363,8 @@ export type Command = Base &
     | { kind: 'requestHelp'; target: ResidentId; evidence: EvidenceId }
     | { kind: 'plantRumor'; target: ResidentId; rumor: RumorId }
     | { kind: 'endPeriod'; confirmation: EndPeriodQuote }
+    | { kind: 'announce'; choice: FinalChoice }
+    | { kind: 'suspend' }
   )
 
 /** A command as the UI builds it, before the engine context is attached. */
@@ -357,6 +390,10 @@ export type RejectCode =
   | 'UNKNOWN_RESIDENT'
   | 'NO_HELP_AVAILABLE'
   | 'ALREADY_CORRECTED'
+  | 'NOT_FINAL'
+  | 'ALREADY_FINAL'
+  | 'CHOICE_INVALID'
+  | 'OPTION_UNAVAILABLE'
 
 // ----------------------------------------------------------------- events
 
@@ -375,6 +412,7 @@ export type EventBody =
   | { type: 'RumorPlanted'; target: ResidentId; rumor: RumorId; report: Report; superseded?: ReportId[] }
   | { type: 'HelpGranted'; target: ResidentId; unlocks?: ObjectId }
   | { type: 'AccountLearned'; topic: TopicId; source: ResidentId }
+  | { type: 'FinalConfirmed'; record: FinalRecord }
   | { type: 'SceneWitnessed'; scene: string; seen: boolean; heard: boolean }
   | { type: 'HelpRefused'; target: ResidentId; reason: 'technical-block' | 'trust' }
   | { type: 'CorrectionAccepted'; target: ResidentId; evidence: EvidenceId }

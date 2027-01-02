@@ -15,6 +15,15 @@ export function holds(cond: Condition, state: GameState): boolean {
   if ('any' in cond) return cond.any.some((c) => holds(c, state))
   if ('evidence' in cond) return cond.evidence.every((e) => state.evidence.includes(e))
   if ('confirmation' in cond) return cond.confirmation.every((c) => state.confirmations[c] === true)
+  if ('not' in cond) return !holds(cond.not, state)
+  if ('choice' in cond) {
+    const f = state.final
+    if (!f) return false
+    const want = cond.choice as Record<string, unknown>
+    return Object.entries(want).every(([k, v]) => (f as Record<string, unknown>)[k] === v)
+  }
+  if ('corrected' in cond) return state.corrected[`${cond.corrected.resident}|${cond.corrected.rule}`] === true
+  if ('blocked' in cond) return state.blocks[cond.blocked] === true
   if ('witnessed' in cond) return state.witnessed[`${cond.witnessed.scene}|${cond.witnessed.as}`] === true
   const { topic, from } = cond.account
   return Object.keys(state.accounts).some((k) => {
@@ -31,6 +40,8 @@ export function referencesOf(cond: Condition): { evidence: string[]; confirmatio
     else if ('any' in c) c.any.forEach(walk)
     else if ('evidence' in c) out.evidence.push(...c.evidence)
     else if ('confirmation' in c) out.confirmation.push(...c.confirmation)
+    else if ('not' in c) walk(c.not)
+    else if ('choice' in c || 'corrected' in c || 'blocked' in c) return
     else if ('witnessed' in c) out.scene.push(c.witnessed.scene)
     else out.account.push(c.account.topic)
   }
