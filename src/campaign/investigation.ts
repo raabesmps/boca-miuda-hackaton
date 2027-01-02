@@ -2,7 +2,7 @@
 // D202, D223. Pure reads about what the player may ask and re-read. Nothing here sends a command.
 import { decide, holds } from '../engine'
 import type { EvidenceEntry } from './notebook'
-import type { CorrectionRule, GameState, ObjectId, ResidentId, Scenario, TopicId } from '../engine'
+import type { Batch, CorrectionRule, GameState, ObjectId, ResidentId, Scenario, TopicId } from '../engine'
 
 export type AskAvailability = { available: true } | { available: false; reason: 'unknown' | 'absent' | 'needs-knowledge' }
 
@@ -73,16 +73,41 @@ export interface OfferedRumor {
 export function offeredRumors(
   scenario: Scenario,
   state: GameState,
-  offers: Record<string, { statement: string }> | undefined,
+  offers: Record<string, { statement: string; knownFrom?: readonly string[] }> | undefined,
   target: ResidentId,
+  heard: ReadonlySet<string>,
 ): OfferedRumor[] {
   const out: OfferedRumor[] = []
   for (const rumor of Object.keys(scenario.rumors)) {
     const offer = offers?.[rumor]
-    if (!offer) continue
+    if (!offer || !offer.knownFrom?.some((k) => heard.has(k))) continue // D265: an unknown claim is not offered
     const d = decide(scenario, state, { kind: 'plantRumor', target, rumor, commandId: 'offer', context: { period: state.period } })
     if (!d.ok) continue
     out.push({ rumor, target, statement: offer.statement })
   }
+  return out
+}
+
+/**
+ * D265. What the player has legitimately heard: the answers they were given and the lines of the scenes they perceived.
+ * It is read from the log and the notebook's own scenes, never from what the engine knows internally.
+ */
+export function heardKeys(batches: readonly Batch[], scenes: readonly { lines?: readonly { key: string }[] }[]): Set<string> {
+  const out = new Set<string>()
+  for (const b of batches) for (const e of b.events) if (e.type === 'QuestionAnswered') out.add(e.answerKey)
+  for (const s of scenes) for (const l of s.lines ?? []) out.add(l.key)
+  return out
+}
+
+/** D265. The public marker of a private encounter: the period and the place, nothing else. */
+export interface EncounterMarker {
+  period: number
+  place: string
+}
+export function encounterMarkers(batches: readonly Batch[]): EncounterMarker[] {
+  const out: EncounterMarker[] = []
+  for (const b of batches)
+    for (const e of b.events)
+      if (e.type === 'ReportTransmitted' && !out.some((m) => m.period === e.period && m.place === e.place)) out.push({ period: e.period, place: e.place })
   return out
 }

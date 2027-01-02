@@ -89,7 +89,7 @@ export interface InteractionsModule {
   /** E3-B. The line a resident gives when they decline: by trust (B2) or because of an attributed accusation (B2). Text keys. */
   refusals?: Record<ResidentId, { trust?: string; accusation?: string }>
   /** BUG-E5-002. What the player says when they start one of the declared rumors, by rumor id. Text key. A rumor without an entry cannot be offered. */
-  rumorOffers?: Record<RumorId, { statement: string }>
+  rumorOffers?: Record<RumorId, { statement: string; /** D265. Text keys (an answer or a line of a perceived scene) that, once the player has heard one, make the claim legitimately known. Without any, the rumor is never offered. */ knownFrom?: readonly string[] }>
   /** E3-B. What the player says and the resident answers when a correction is made, by correction id. Text keys. */
   retractions?: Record<string, { /** What the player chooses, as an option. */ label?: string; statement: string; answer: string }>
   /** E3-B. The free greeting a resident gives on presence. Text keys. Three keys are morning, afternoon and night of the day (D249). */
@@ -215,6 +215,8 @@ export interface OpeningModule {
   recorder: { click: string; hiss: string; voiceLead: string; voice: string }
   /** The title, shown only after the last sound. */
   title: { name: string; subtitle: string }
+  /** D265. What the player reads after the opening and before free exploration. Text keys. */
+  orientation?: { kicker: string; title: string; lines: readonly string[]; button: string }
 }
 
 export interface CampaignModules {

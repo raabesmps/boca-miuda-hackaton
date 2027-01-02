@@ -26,6 +26,8 @@ async function newGame(page: Page) {
   await btn(page, 'Nova partida').click()
   await expect(page.getByTestId('intro')).toBeVisible()
   await btn(page, 'Pular a abertura').click()
+  await expect(page.getByTestId('orientation')).toBeVisible() // D265: after the opening, even a skipped one
+  await page.getByTestId('orientation-done').click()
   await expect(page.getByTestId('status')).toBeVisible()
 }
 const examine = async (page: Page, place: string, object: string) => {
@@ -186,6 +188,10 @@ test('keyboard only, accessibility checks and a narrow screen', async ({ page })
   await expect(page.getByTestId('intro')).toBeVisible()
   await page.getByRole('button', { name: 'Pular a abertura' }).focus()
   await page.keyboard.press('Enter')
+  await expect(page.getByTestId('orientation')).toBeVisible() // D265, reachable and operable by keyboard
+  expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([])
+  await page.getByTestId('orientation-done').focus()
+  await page.keyboard.press('Enter')
   await expect(page.getByTestId('status')).toBeVisible()
   // Focus is visible and every control is reachable in order.
   await page.keyboard.press('Tab')
@@ -243,6 +249,16 @@ test('the opening: six moments in order, the recorder gesture by keyboard, the t
   expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([])
   expect(await batches(page)).toBe(0) // free: nothing was sent to the game
   await page.getByTestId('open-done').click()
+  // D265: the orientation follows the opening, before free exploration: exactly the approved lines, free, with no mission or route.
+  await expect(page.getByTestId('status')).toHaveCount(0)
+  const orientation = page.getByTestId('orientation')
+  await expect(orientation).toContainText('[pt] or.k')
+  await expect(orientation.getByRole('heading', { name: '[pt] or.t' })).toBeVisible()
+  for (const n of [1, 2, 3, 4]) await expect(orientation).toContainText(`[pt] or.${n}`)
+  await expect(orientation.locator('p')).toHaveCount(5) // the setting line and the four approved lines
+  expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([])
+  expect(await batches(page)).toBe(0)
+  await btn(page, '[pt] or.b').click()
   await expect(page.getByTestId('status')).toBeVisible()
   expect(await budget(page)).toBe(2)
   // E1 is held once, from the start, with no action spent.
@@ -258,7 +274,9 @@ test('the opening: six moments in order, the recorder gesture by keyboard, the t
   await btn(page, 'Voltar ao menu').first().click()
   await btn(page, 'Rever a abertura').click()
   await expect(page.getByTestId('intro')).toBeVisible()
-  await btn(page, 'Pular a abertura').click() // leaving a replay returns to the menu and changes nothing
+  await btn(page, 'Pular a abertura').click() // the replay ends with the orientation, then returns to the menu and changes nothing
+  await expect(page.getByTestId('orientation')).toBeVisible()
+  await page.getByTestId('orientation-done').click()
   await expect(page.getByTestId('menu')).toBeVisible()
   expect(await batches(page)).toBe(1)
 })
@@ -279,23 +297,41 @@ test('orientations come on the first relevant moment, can be dismissed, and stay
   await expect(page.getByText('ações limitadas')).toBeVisible()
 })
 
-test('a declared rumor is offered with what is said and its cost, costs one action, and can be started only once', async ({ page }) => {
+test('D265: a rumor is not offered until its claim has been heard; then it is, with what is said and its cost, once', async ({ page }) => {
   await newGame(page)
   const all = page.getByTestId('rumor-offer')
-  await expect(all).toHaveCount(2) // two residents here, one declared rumor each
+  await expect(all).toHaveCount(0) // an unknown claim does not appear
+  await btn(page, /^\[pt\] dlg\.t1\.question · 1 ação/).click()
+  await expect(page.getByText('[pt] dlg.t1.answer')).toBeVisible()
+  await expect(all).toHaveCount(2) // the claim was heard: offered to each of the two residents here, including the one it is about
   const offer = all.first()
   // the content and the cost are in the button itself, so they are read before the action, also by a screen reader
   await expect(offer.getByRole('button')).toHaveAccessibleName(/^Dizer a \[pt\] resident\.r1: “\[pt\] rum\.rx1” · 1 ação/)
-  expect(await budget(page)).toBe(2)
+  expect(await budget(page)).toBe(1)
   await offer.getByRole('button').dblclick() // a double click is one action
   await expect(page.getByText('Você disse isso a [pt] resident.r1.')).toBeVisible()
-  expect(await budget(page)).toBe(1)
   await expect(all).toHaveCount(0) // once each, with anyone
   const n = await batches(page)
+  expect(n).toBe(2)
   await page.reload()
   await btn(page, 'Continuar').click()
-  expect(await budget(page)).toBe(1)
   expect(await batches(page)).toBe(n)
+  await expect(all).toHaveCount(0) // still known, still used, after a resume
+})
+
+test('D265: the public marker shows a period and a place only, appears when the period closes, and survives a reload', async ({ page }) => {
+  await newGame(page)
+  const markers = page.getByTestId('markers')
+  await expect(markers).toHaveCount(0)
+  await btn(page, /^\[pt\] dlg\.t1\.question · 1 ação/).click() // the resident now carries a report and meets another one at the end of the morning
+  await expect(markers).toHaveCount(0) // nothing is told before it happens
+  await examine(page, 'p2', 'o-2')
+  await expect(markers).toContainText('[pt] place.p1: houve uma conversa privada (Segunda-feira, manhã).')
+  const text = await markers.innerText()
+  expect(text).not.toMatch(/resident|r1|r2|dlg|relato/i) // no participant, content or consequence
+  await page.reload()
+  await btn(page, 'Continuar').click()
+  await expect(page.getByTestId('markers')).toContainText('[pt] place.p1: houve uma conversa privada (Segunda-feira, manhã).')
 })
 
 test('BUG-E5-003 and UX-E5-001: notebook entries carry when and where, and each person\'s buttons name the person', async ({ page }) => {

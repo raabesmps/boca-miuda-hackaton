@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // B3 E5. The interface's pure parts on synthetic data: what a command lets the player read, and a campaign's own save.
 import { describe, expect, it } from 'vitest'
-import { buildAutopsy, campaignKeys, composeCampaign, describeRefs, feedFor, offeredRumors, type NotebookView, selectAuthorized, validateCampaign, type Allowlist, type CampaignPackage } from '../../src/campaign'
+import { buildAutopsy, campaignKeys, composeCampaign, describeRefs, encounterMarkers, feedFor, heardKeys, offeredRumors, type NotebookView, selectAuthorized, validateCampaign, type Allowlist, type CampaignPackage } from '../../src/campaign'
 import { createEngine } from '../../src/engine'
 import { MemoryStore, SaveSession, LEGACY_SAVE_KEY, SAVE_KEY, encodeSave } from '../../src/persistence/save'
 // @ts-expect-error plain ESM fixture without types
@@ -95,33 +95,53 @@ describe('BUG-E5-001: a correction declared for someone', () => {
 
 describe('BUG-E5-002: starting a declared rumor', () => {
   const offers = ix.rumorOffers
+  const known = new Set(['dlg.t1.answer']) // D265: the claim has been heard
   it('offers it to someone present, once, costing one action, and only when the package declares what is said', () => {
     const { e, send } = play()
-    expect(offeredRumors(campaign.scenario, e.state, offers, 'r1').map((o) => o.rumor)).toEqual(['rx-1'])
-    expect(offeredRumors(campaign.scenario, e.state, undefined, 'r1')).toEqual([])
+    expect(offeredRumors(campaign.scenario, e.state, offers, 'r1', known).map((o) => o.rumor)).toEqual(['rx-1'])
+    expect(offeredRumors(campaign.scenario, e.state, undefined, 'r1', known)).toEqual([])
     const before = e.state.budget
     const r = send({ kind: 'plantRumor', target: 'r1', rumor: 'rx-1' })
     if (r.status !== 'applied') throw new Error('not applied')
     expect(e.state.budget).toBe(before - 1)
-    expect(offeredRumors(campaign.scenario, e.state, offers, 'r1')).toEqual([])
+    expect(offeredRumors(campaign.scenario, e.state, offers, 'r1', known)).toEqual([])
     expect(feedFor(r.batch, ix, has)).toContainEqual({ kind: 'planted', who: 'r1', statementKey: 'rum.rx1' })
   })
   it('is not offered to someone absent, nor to someone whose trust is at its floor', () => {
     const { e } = play()
-    expect(offeredRumors(campaign.scenario, e.state, offers, 'r3')).toEqual([]) // r3 is elsewhere in the first period
+    expect(offeredRumors(campaign.scenario, e.state, offers, 'r3', known)).toEqual([]) // r3 is elsewhere in the first period
     const low = { ...e.state, trust: { ...e.state.trust, r1: -2 } }
-    expect(offeredRumors(campaign.scenario, low, offers, 'r1')).toEqual([])
-    expect(offeredRumors(campaign.scenario, low, offers, 'r2').map((o) => o.rumor)).toEqual(['rx-1'])
+    expect(offeredRumors(campaign.scenario, low, offers, 'r1', known)).toEqual([])
+    expect(offeredRumors(campaign.scenario, low, offers, 'r2', known).map((o) => o.rumor)).toEqual(['rx-1'])
+  })
+  it('D265: an unknown claim is not offered; it is once its answer has been heard, and the engine knowledge alone does not count', () => {
+    const { e, send } = play()
+    expect(offeredRumors(campaign.scenario, e.state, offers, 'r1', new Set())).toEqual([])
+    expect(offeredRumors(campaign.scenario, e.state, offers, 'r1', heardKeys(e.log, []))).toEqual([])
+    expect(offeredRumors(campaign.scenario, e.state, offers, 'r1', new Set(['other.key']))).toEqual([])
+    const r = send({ kind: 'ask', target: 'r1', topic: 't1' })
+    if (r.status !== 'applied') throw new Error('not applied')
+    // the question seeded a report in the resident, yet only the answer the player heard makes the claim known
+    expect(offeredRumors(campaign.scenario, e.state, offers, 'r1', heardKeys(e.log, [])).map((o) => o.rumor)).toEqual(['rx-1'])
+    expect(heardKeys([], [{ lines: [{ key: 'sc.x' }] }]).has('sc.x')).toBe(true) // a line of a perceived scene counts as well
+    expect(offeredRumors(campaign.scenario, e.state, offers, 'r1', new Set(['rumor.nowhere']))).toEqual([])
+  })
+  it('D265: an offer with no source of knowledge is never offered, and a source that cannot be heard fails at composition', () => {
+    const { e } = play()
+    expect(offeredRumors(campaign.scenario, e.state, { 'rx-1': { statement: 'rum.rx1' } }, 'r1', known)).toEqual([])
+    const bad = structuredClone(campaignPackage) as CampaignPackage
+    ;(bad.modules.interactions as { rumorOffers: Record<string, unknown> }).rumorOffers = { 'rx-1': { statement: 'rum.rx1', knownFrom: ['evidence.ev-1.transcript'] } }
+    expect(() => composeCampaign(selectAuthorized(bad, authorization as Allowlist))).toThrow()
   })
   it('is not offered when no action is left', () => {
     const { e, send } = play()
     send({ kind: 'ask', target: 'r1', topic: 't1' })
     send({ kind: 'examine', object: 'o-2' })
-    expect(e.state.budget === 0 ? offeredRumors(campaign.scenario, e.state, offers, 'r1') : []).toEqual([])
+    expect(e.state.budget === 0 ? offeredRumors(campaign.scenario, e.state, offers, 'r1', known) : []).toEqual([])
   })
   it('rejects an offer for an undeclared rumor at composition', () => {
     const bad = structuredClone(campaignPackage) as CampaignPackage
-    ;(bad.modules.interactions as { rumorOffers: Record<string, unknown> }).rumorOffers = { nope: { statement: 'rum.rx1' } }
+    ;(bad.modules.interactions as { rumorOffers: Record<string, unknown> }).rumorOffers = { nope: { statement: 'rum.rx1', knownFrom: ['dlg.t1.answer'] } }
     expect(() => composeCampaign(selectAuthorized(bad, authorization as Allowlist))).toThrow()
   })
 })
@@ -199,5 +219,32 @@ describe('BUG-E5-003: notebook entries about the same person or place can be tol
     expect(new Set(shown).size).toBe(shown.length)
     expect(shown).toContain('P1 — Scene (day0.0 · first line)')
     expect(shown).toContain('P1 — Scene (day1.0 · R1 · R2 · second line)')
+  })
+})
+
+describe('D265: the public marker of a private encounter', () => {
+  it('shows a period and a place, once, and nothing else', () => {
+    const { e, send } = play()
+    expect(encounterMarkers(e.log)).toEqual([])
+    send({ kind: 'ask', target: 'r1', topic: 't1' }) // seeds a report in r1, who meets r2 at p1 when the period closes
+    send({ kind: 'travel', place: 'p2' })
+    send({ kind: 'examine', object: 'o-2' })
+    const m = encounterMarkers(e.log)
+    expect(m).toEqual([{ period: 0, place: 'p1' }])
+    expect(Object.keys(m[0]!).sort()).toEqual(['period', 'place'])
+    expect(JSON.stringify(m)).not.toMatch(/r1|r2|t1|claim|report/)
+  })
+  it('is silent when nothing was passed on, and is rebuilt the same after a reload', () => {
+    const quiet = play()
+    quiet.send({ kind: 'examine', object: 'o-2' })
+    quiet.send({ kind: 'travel', place: 'p2' })
+    expect(encounterMarkers(quiet.e.log)).toEqual([])
+    const { e, send } = play()
+    send({ kind: 'ask', target: 'r1', topic: 't1' })
+    send({ kind: 'travel', place: 'p2' })
+    send({ kind: 'examine', object: 'o-2' })
+    expect(encounterMarkers(e.log)).toHaveLength(1)
+    const re = createEngine(e.scenario, e.log)
+    expect(encounterMarkers(re.log)).toEqual(encounterMarkers(e.log))
   })
 })

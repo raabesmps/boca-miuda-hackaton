@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { availability, dayPart, figureLines, greetingKey, offeredCorrections, offeredRumors, presenceAt } from '../../campaign'
+import { availability, dayPart, figureLines, greetingKey, encounterMarkers, heardKeys, offeredCorrections, offeredRumors, presenceAt } from '../../campaign'
 import type { CommandBody } from '../../engine'
 import type { CampaignSession } from './useCampaign'
 import { useTx } from './texts'
@@ -43,9 +43,19 @@ const corrections = computed(() => {
   )
 })
 
+// D265. Only what the player has legitimately heard or seen counts as known.
+const heard = computed(() => {
+  void props.s.tick.value
+  return heardKeys(props.s.engine.log, props.s.nbView.value.scenes)
+})
+// D265. The public marker of a private encounter: the period and the place, nothing else.
+const markers = computed(() => {
+  void props.s.tick.value
+  return encounterMarkers(props.s.engine.log)
+})
 const rumors = computed(() => {
   void props.s.tick.value
-  return residentsHere.value.flatMap((r) => offeredRumors(props.s.campaign.scenario, props.s.engine.state, m.interactions.rumorOffers, r))
+  return residentsHere.value.flatMap((r) => offeredRumors(props.s.campaign.scenario, props.s.engine.state, m.interactions.rumorOffers, r, heard.value))
 })
 
 // D244, D249. One free remark at a time, closed by the player. Nothing here is sent to the engine.
@@ -127,6 +137,13 @@ const sceneText = (id: string) => {
         {{ tx(`place.${p}`) }} · {{ t('camp.free') }}
       </button>
     </div>
+  </section>
+
+  <section v-if="markers.length" aria-labelledby="h-markers" data-testid="markers">
+    <h2 id="h-markers">{{ t('camp.markersTitle') }}</h2>
+    <ul>
+      <li v-for="(k, i) in markers" :key="i">{{ t('camp.marker', { place: tx(`place.${k.place}`), period: `${t(`camp.day.${Math.floor(k.period / 3)}`)}, ${t(`camp.part.${k.period % 3}`)}` }) }}</li>
+    </ul>
   </section>
 
   <section aria-labelledby="h-here">

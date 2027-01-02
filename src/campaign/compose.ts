@@ -102,7 +102,11 @@ export function validateCampaign(pkg: CampaignPackage): string[] {
     for (const r of c.addressees ?? []) resident(`correction "${c.id}" addressee`, r)
     if (c.addressees?.length === 0) p.push(`correction "${c.id}": addressees, when declared, cannot be empty`)
   }
-  for (const id of Object.keys(ix.rumorOffers ?? {})) if (!(id in ix.rumors)) p.push(`rumorOffers: unknown rumor "${id}"`)
+  const heardable = new Set([...ix.asks.map((a) => a.answerKey), ...(m.perception?.scenes ?? []).flatMap((s) => (s.lines ?? []).map((l) => l.key))])
+  for (const [id, o] of Object.entries(ix.rumorOffers ?? {})) {
+    if (!(id in ix.rumors)) p.push(`rumorOffers: unknown rumor "${id}"`)
+    for (const k of o.knownFrom ?? []) if (!heardable.has(k)) p.push(`rumorOffers "${id}": "${k}" is neither an answer nor a line of a perceived scene`)
+  }
   const correctionIds = new Set((ix.corrections ?? []).map((c) => c.id))
   for (const id of Object.keys(ix.retractions ?? {})) if (!correctionIds.has(id)) p.push(`retraction: unknown correction "${id}"`)
 
@@ -167,7 +171,7 @@ export function validateCampaign(pkg: CampaignPackage): string[] {
 function openingKeys(m: CampaignModules): string[] {
   const o = m.opening
   if (!o) return []
-  return [...o.lead, ...o.moments.flatMap((x) => [x.title, x.text]), o.recorder.click, o.recorder.hiss, o.recorder.voiceLead, o.recorder.voice, o.title.name, o.title.subtitle]
+  return [...(o.orientation ? [o.orientation.kicker, o.orientation.title, ...o.orientation.lines, o.orientation.button] : []), ...o.lead, ...o.moments.flatMap((x) => [x.title, x.text]), o.recorder.click, o.recorder.hiss, o.recorder.voiceLead, o.recorder.voice, o.title.name, o.title.subtitle]
 }
 
 /** E4. Every text key the closing needs, for the both-languages check. */

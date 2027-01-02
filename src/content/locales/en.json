@@ -292,6 +292,8 @@
     "skipOpening": "Skip the opening",
     "replayOpening": "Watch the opening again",
     "gotIt": "Got it",
-    "hintLabel": "Guidance"
+    "hintLabel": "Guidance",
+    "markersTitle": "Conversations around town",
+    "marker": "{place}: a private conversation took place ({period})."
   }
 }

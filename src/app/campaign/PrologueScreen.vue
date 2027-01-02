@@ -30,10 +30,29 @@ async function press(): Promise<void> {
   last.value?.focus()
 }
 const showing = (n: number) => step.value >= n
+// D265. After the opening, or after skipping it, and before free exploration.
+const oriented = ref(false)
+const orient = o.orientation
+async function toOrientation(): Promise<void> {
+  if (!orient) return props.s.finishPrologue()
+  oriented.value = true
+  await nextTick()
+  last.value?.focus()
+}
 </script>
 
 <template>
-  <section aria-labelledby="h-open" data-testid="intro" class="opening">
+  <section v-if="oriented && orient" aria-labelledby="h-orient" data-testid="orientation" class="opening">
+    <p class="muted">{{ tx(orient.kicker) }}</p>
+    <h2 id="h-orient">{{ tx(orient.title) }}</h2>
+    <div class="story">
+      <p v-for="(l, i) in orient.lines" :key="i">{{ tx(l) }}</p>
+    </div>
+    <div ref="last" class="row" tabindex="-1" style="margin-top: 1rem">
+      <button type="button" class="primary" data-testid="orientation-done" @click="s.finishPrologue()">{{ replay && s.hasSave.value ? t('camp.toMenu') : tx(orient.button) }}</button>
+    </div>
+  </section>
+  <section v-else aria-labelledby="h-open" data-testid="intro" class="opening">
     <h2 id="h-open" class="sr-only">{{ t('camp.opening') }}</h2>
     <div aria-live="polite">
       <div class="story">
@@ -71,8 +90,8 @@ const showing = (n: number) => step.value >= n
     <div ref="last" class="row" tabindex="-1" style="margin-top: 1rem">
       <button v-if="step === 4 && !pressed" type="button" class="primary" data-testid="recorder" @click="press()">{{ t('camp.pressPlay') }}</button>
       <button v-else-if="step < 7" type="button" class="primary" @click="more()">{{ t('camp.continue') }}</button>
-      <button v-else type="button" class="primary" data-testid="open-done" @click="s.finishPrologue()">{{ replay && s.hasSave.value ? t('camp.toMenu') : t('camp.startInvestigation') }}</button>
-      <button v-if="step < 7" type="button" @click="s.finishPrologue()">{{ t('camp.skipOpening') }}</button>
+      <button v-else type="button" class="primary" data-testid="open-done" @click="toOrientation()">{{ orient ? t('camp.continue') : replay && s.hasSave.value ? t('camp.toMenu') : t('camp.startInvestigation') }}</button>
+      <button v-if="step < 7" type="button" @click="toOrientation()">{{ t('camp.skipOpening') }}</button>
     </div>
   </section>
 </template>

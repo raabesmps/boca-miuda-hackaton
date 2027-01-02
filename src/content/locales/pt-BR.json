@@ -292,6 +292,8 @@
     "skipOpening": "Pular a abertura",
     "replayOpening": "Rever a abertura",
     "gotIt": "Entendi",
-    "hintLabel": "Orientação"
+    "hintLabel": "Orientação",
+    "markersTitle": "Conversas na cidade",
+    "marker": "{place}: houve uma conversa privada ({period})."
   }
 }
